@@ -87,9 +87,10 @@ void main() {
     // Picks a unit the way a tap on the segment does (the header can cover the button in a test).
     void pick(DoseUnit unit) =>
         tester.widget<SegmentedButton<DoseUnit>>(find.byType(SegmentedButton<DoseUnit>)).onSelectionChanged!({unit});
-    String dose() => tester.widget<TextField>(
-      find.descendant(of: find.byKey(const Key('dose')), matching: find.byType(TextField)),
-    ).controller!.text;
+    String dose() => tester
+        .widget<TextField>(find.descendant(of: find.byKey(const Key('dose')), matching: find.byType(TextField)))
+        .controller!
+        .text;
 
     await tester.enterText(find.byKey(const Key('strength')), '10');
     await tester.scrollUntilVisible(find.byKey(const Key('dose')), 200, scrollable: scroll);

@@ -133,4 +133,18 @@ void main() {
       }
     });
   });
+
+  test('switchedDoseText keeps the same dose in the new unit', () {
+    expect(switchedDoseText('6.4', DoseUnit.mg, DoseUnit.units, 10), '64');
+    expect(switchedDoseText('6.4', DoseUnit.mg, DoseUnit.ml, 10), '0.64');
+    expect(switchedDoseText('64', DoseUnit.units, DoseUnit.mg, 10), '6.4');
+    // Units and mL convert without a strength; mg can't, so the box is emptied.
+    expect(switchedDoseText('25', DoseUnit.units, DoseUnit.ml, null), '0.25');
+    expect(switchedDoseText('0.25', DoseUnit.ml, DoseUnit.units, null), '25');
+    expect(switchedDoseText('6.4', DoseUnit.mg, DoseUnit.units, null), '');
+    expect(switchedDoseText('25', DoseUnit.units, DoseUnit.mg, null), '');
+    // Nothing typed, or the same unit: leave the box alone.
+    expect(switchedDoseText('', DoseUnit.mg, DoseUnit.units, 10), isNull);
+    expect(switchedDoseText('6.4', DoseUnit.mg, DoseUnit.mg, 10), isNull);
+  });
 }

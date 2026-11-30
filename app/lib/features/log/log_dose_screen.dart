@@ -282,10 +282,10 @@ class _LogDoseScreenState extends ConsumerState<LogDoseScreen> {
                 ],
                 selected: {_unit},
                 onSelectionChanged: (s) => setState(() {
-                  // On a vial, switching units keeps the same dose and shows it in the new unit.
-                  final converted = _converted;
+                  // Switching units keeps the same dose and shows it in the new unit.
+                  final text = switchedDoseText(_amount.text, _unit, s.single, _strength);
+                  if (text != null) _amount.text = text;
                   _unit = s.single;
-                  if (converted != null) _amount.text = formatDoseAmount(converted.amountIn(_unit), _unit);
                 }),
               ),
               FieldLabel('Amount in ${doseUnitLabel(_unit)}'),
@@ -296,6 +296,13 @@ class _LogDoseScreenState extends ConsumerState<LogDoseScreen> {
                 large: true,
                 onChanged: (_) => setState(() {}),
               ),
+              if (_strength == null && _med.form == MedicationForm.compoundedVial) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'Add your vial\'s strength in My medications and Aloft can show this dose in mg too.',
+                  style: muted,
+                ),
+              ],
               if (_converted case final dose?) ...[
                 const SizedBox(height: 10),
                 Text(

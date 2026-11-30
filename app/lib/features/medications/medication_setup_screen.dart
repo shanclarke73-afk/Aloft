@@ -452,13 +452,9 @@ class _MedicationSetupScreenState extends ConsumerState<MedicationSetupScreen> {
                 ],
                 selected: {_doseUnit},
                 onSelectionChanged: (s) => setState(() {
-                  // On a vial with a known strength, switching units keeps the same dose and
-                  // shows it in the new unit, as the log screen does.
-                  final strength = _strengthValue, dose = _doseValue;
-                  if (_isVial && strength != null && dose != null) {
-                    final converted = convertVialDose(amount: dose, unit: _doseUnit, concentrationMgPerMl: strength);
-                    _dose.text = formatDoseAmount(converted.amountIn(s.single), s.single);
-                  }
+                  // Switching units keeps the same dose and shows it in the new unit.
+                  final text = switchedDoseText(_dose.text, _doseUnit, s.single, _isVial ? _strengthValue : null);
+                  if (text != null) _dose.text = text;
                   _doseUnit = s.single;
                 }),
               ),

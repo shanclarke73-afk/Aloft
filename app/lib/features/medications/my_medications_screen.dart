@@ -208,11 +208,9 @@ class _MedicationCard extends ConsumerWidget {
               ],
               selected: {unit},
               onSelectionChanged: (s) => setState(() {
-                // With a known vial strength, switching units keeps the same dose in the new unit.
-                if (strength != null && value != null) {
-                  final converted = convertVialDose(amount: value, unit: unit, concentrationMgPerMl: strength);
-                  amount.text = formatDoseAmount(converted.amountIn(s.single), s.single);
-                }
+                // Switching units keeps the same dose and shows it in the new unit.
+                final text = switchedDoseText(amount.text, unit, s.single, strength);
+                if (text != null) amount.text = text;
                 unit = s.single;
               }),
             ),
