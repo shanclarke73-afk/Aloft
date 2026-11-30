@@ -207,7 +207,14 @@ class _MedicationCard extends ConsumerWidget {
                 ButtonSegment(value: DoseUnit.mg, label: Text('mg')),
               ],
               selected: {unit},
-              onSelectionChanged: (s) => setState(() => unit = s.single),
+              onSelectionChanged: (s) => setState(() {
+                // With a known vial strength, switching units keeps the same dose in the new unit.
+                if (strength != null && value != null) {
+                  final converted = convertVialDose(amount: value, unit: unit, concentrationMgPerMl: strength);
+                  amount.text = formatDoseAmount(converted.amountIn(s.single), s.single);
+                }
+                unit = s.single;
+              }),
             ),
             const SizedBox(height: 12),
             NumberField(

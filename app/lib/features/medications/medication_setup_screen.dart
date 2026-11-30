@@ -451,7 +451,16 @@ class _MedicationSetupScreenState extends ConsumerState<MedicationSetupScreen> {
                     ButtonSegment(value: unit, label: Text(doseUnitLabel(unit))),
                 ],
                 selected: {_doseUnit},
-                onSelectionChanged: (s) => setState(() => _doseUnit = s.single),
+                onSelectionChanged: (s) => setState(() {
+                  // On a vial with a known strength, switching units keeps the same dose and
+                  // shows it in the new unit, as the log screen does.
+                  final strength = _strengthValue, dose = _doseValue;
+                  if (_isVial && strength != null && dose != null) {
+                    final converted = convertVialDose(amount: dose, unit: _doseUnit, concentrationMgPerMl: strength);
+                    _dose.text = formatDoseAmount(converted.amountIn(s.single), s.single);
+                  }
+                  _doseUnit = s.single;
+                }),
               ),
               const SizedBox(height: 12),
               NumberField(
