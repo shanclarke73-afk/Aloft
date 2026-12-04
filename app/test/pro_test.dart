@@ -245,7 +245,10 @@ void main() {
     expect(reviewFingerprintFor(TargetPlatform.macOS, code), isEmpty);
     expect(reviewFingerprintFor(TargetPlatform.android, code), code);
     expect(reviewFingerprintFor(TargetPlatform.android, ''), isEmpty);
-    final ios = ReviewAccess(fingerprint: reviewFingerprintFor(TargetPlatform.iOS, code), store: MemoryReviewAccessStore());
+    final ios = ReviewAccess(
+      fingerprint: reviewFingerprintFor(TargetPlatform.iOS, code),
+      store: MemoryReviewAccessStore(),
+    );
     expect(ios.offered, isFalse);
   });
 
