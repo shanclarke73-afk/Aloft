@@ -451,7 +451,12 @@ class _MedicationSetupScreenState extends ConsumerState<MedicationSetupScreen> {
                     ButtonSegment(value: unit, label: Text(doseUnitLabel(unit))),
                 ],
                 selected: {_doseUnit},
-                onSelectionChanged: (s) => setState(() => _doseUnit = s.single),
+                onSelectionChanged: (s) => setState(() {
+                  // Switching units keeps the same dose and shows it in the new unit.
+                  final text = switchedDoseText(_dose.text, _doseUnit, s.single, _isVial ? _strengthValue : null);
+                  if (text != null) _dose.text = text;
+                  _doseUnit = s.single;
+                }),
               ),
               const SizedBox(height: 12),
               NumberField(

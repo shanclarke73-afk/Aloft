@@ -92,6 +92,25 @@ String formatNumber(double value, int decimals) {
   return text == '-0' ? '0' : text;
 }
 
+/// The amount box's text after switching a syringe dose from one unit to another, so the box
+/// never shows the old number under the new unit. Units and mL always convert (U-100); mg
+/// needs the vial strength, and without it the box is emptied so the person types it again.
+/// Null when there's nothing typed to change.
+String? switchedDoseText(String typed, DoseUnit from, DoseUnit to, double? concentrationMgPerMl) {
+  final amount = parseAmount(typed);
+  if (amount == null || from == to) return null;
+  if (from == DoseUnit.tablets || to == DoseUnit.tablets) return '';
+  if (concentrationMgPerMl != null && concentrationMgPerMl > 0) {
+    final dose = convertVialDose(amount: amount, unit: from, concentrationMgPerMl: concentrationMgPerMl);
+    return formatDoseAmount(dose.amountIn(to), to);
+  }
+  return switch ((from, to)) {
+    (DoseUnit.units, DoseUnit.ml) => formatDoseAmount(amount / unitsPerMl, to),
+    (DoseUnit.ml, DoseUnit.units) => formatDoseAmount(amount * unitsPerMl, to),
+    _ => '',
+  };
+}
+
 String doseUnitLabel(DoseUnit unit, {double amount = 2}) => switch (unit) {
   DoseUnit.units => amount == 1 ? 'unit' : 'units',
   DoseUnit.ml => 'mL',

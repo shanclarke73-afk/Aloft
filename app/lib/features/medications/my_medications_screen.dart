@@ -207,7 +207,12 @@ class _MedicationCard extends ConsumerWidget {
                 ButtonSegment(value: DoseUnit.mg, label: Text('mg')),
               ],
               selected: {unit},
-              onSelectionChanged: (s) => setState(() => unit = s.single),
+              onSelectionChanged: (s) => setState(() {
+                // Switching units keeps the same dose and shows it in the new unit.
+                final text = switchedDoseText(amount.text, unit, s.single, strength);
+                if (text != null) amount.text = text;
+                unit = s.single;
+              }),
             ),
             const SizedBox(height: 12),
             NumberField(

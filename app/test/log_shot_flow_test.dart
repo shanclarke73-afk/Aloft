@@ -86,6 +86,55 @@ void main() {
     await tester.runAsync(db.close);
   });
 
+  testWidgets('On a vial with no strength, switching units converts units and mL and clears for mg', (tester) async {
+    await open(tester);
+    late MedicationDetail detail;
+    await tester.runAsync(() async {
+      await db.addMedication(
+        const NewMedication(
+          name: 'Tirzepatide',
+          activeIngredient: 'tirzepatide',
+          isGlp1: true,
+          form: MedicationForm.compoundedVial,
+          scheduleType: ScheduleType.weekly,
+          scheduleDays: [4],
+          timeOfDayMinutes: 20 * 60,
+          doseAmount: 64,
+          doseUnit: DoseUnit.units,
+        ),
+      );
+      detail = (await db.watchMedications().first).single;
+    });
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: overrides(),
+        child: MaterialApp(
+          home: LogDoseScreen(detail: detail, siteHistory: const []),
+        ),
+      ),
+    );
+    String amount() => tester
+        .widget<TextField>(find.descendant(of: find.byKey(const Key('amount')), matching: find.byType(TextField)))
+        .controller!
+        .text;
+    void pick(DoseUnit unit) =>
+        tester.widget<SegmentedButton<DoseUnit>>(find.byType(SegmentedButton<DoseUnit>)).onSelectionChanged!({unit});
+
+    expect(amount(), '64');
+    expect(find.textContaining('Add your vial\'s strength'), findsOneWidget);
+    pick(DoseUnit.ml);
+    await tester.pump();
+    expect(amount(), '0.64');
+    pick(DoseUnit.units);
+    await tester.pump();
+    expect(amount(), '64');
+    // mg can't be worked out without the strength, so the old number doesn't stay under "mg".
+    pick(DoseUnit.mg);
+    await tester.pump();
+    expect(amount(), '');
+    await tester.runAsync(db.close);
+  });
+
   testWidgets('Log shot starts from the saved dose, not from a last shot recorded another way', (tester) async {
     await open(tester);
     late MedicationDetail detail;

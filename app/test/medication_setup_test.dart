@@ -69,6 +69,48 @@ void main() {
     await tester.runAsync(db.close);
   });
 
+  testWidgets('switching units on a vial converts the dose instead of keeping the number', (tester) async {
+    final dir = Directory.systemTemp.createTempSync('aloft_setup');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    late AloftDatabase db;
+    await tester.runAsync(() async {
+      db = openEncryptedDatabase(File('${dir.path}/aloft.db'), generateDatabaseKey());
+      await db.loadSettings(countryCode: 'US');
+    });
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [databaseProvider.overrideWithValue(db)],
+        child: const MaterialApp(home: MedicationSetupScreen(form: MedicationForm.compoundedVial)),
+      ),
+    );
+    final scroll = find.byType(Scrollable).first;
+    // Picks a unit the way a tap on the segment does (the header can cover the button in a test).
+    void pick(DoseUnit unit) =>
+        tester.widget<SegmentedButton<DoseUnit>>(find.byType(SegmentedButton<DoseUnit>)).onSelectionChanged!({unit});
+    String dose() => tester
+        .widget<TextField>(find.descendant(of: find.byKey(const Key('dose')), matching: find.byType(TextField)))
+        .controller!
+        .text;
+
+    await tester.enterText(find.byKey(const Key('strength')), '10');
+    await tester.scrollUntilVisible(find.byKey(const Key('dose')), 200, scrollable: scroll);
+    pick(DoseUnit.mg);
+    await tester.pump();
+    await tester.enterText(find.byKey(const Key('dose')), '6.4');
+    await tester.pump();
+
+    pick(DoseUnit.units);
+    await tester.pump();
+    expect(dose(), '64');
+    pick(DoseUnit.ml);
+    await tester.pump();
+    expect(dose(), '0.64');
+    pick(DoseUnit.mg);
+    await tester.pump();
+    expect(dose(), '6.4');
+    await tester.runAsync(db.close);
+  });
+
   testWidgets('an ingredient that is not in the list can be typed in', (tester) async {
     final dir = Directory.systemTemp.createTempSync('aloft_setup');
     addTearDown(() => dir.deleteSync(recursive: true));
