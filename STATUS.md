@@ -1,6 +1,6 @@
 # Aloft: where we stand
 
-_Last updated: November 25, 2026 (1.0 build 7 sent for review on both stores; waiting on Apple and Google. Pre-release checks such as the trademark search and a real-iPhone test were not done before sending)_
+_Last updated: December 6, 2026 (Apple: 1.0 with build 8 still in review, not approved yet; build 9 waits until it is. Google Play: build 7 result not confirmed. Pre-release checks such as the trademark search and a real-iPhone test were not done before sending)_
 
 Aloft is a private GLP-1 tracker for iPhone and Android (Flutter), for brand-name pens, compounded vials and pills,
 with progress photos. Tagline: *From titration to thriving.* Full plan: [SPEC.md](SPEC.md).
@@ -126,6 +126,17 @@ with progress photos. Tagline: *From titration to thriving.* Full plan: [SPEC.md
       `docs/App Review notes - paste into App Store Connect.txt`). Still to do (Shannon): answer the encryption
       question for build 8, record the video on the iPad with build 8 (planned Nov 27), add the link to the
       notes, switch the version to build 8, reply to Apple and resubmit. **Done Nov 27: video link added (public), build 8 attached, resubmitted by Shannon.**
+- [ ] **Store review status** (Dec 6, from Shannon):
+      - **App Store: not approved yet.** Version 1.0 with build 8 is still with Apple after the Nov 27
+        resubmission. Leave it alone: don't attach build 9 or change the version while it is in review.
+      - **Build 9** (1.0.0+9, uploaded Dec 4; unit-switch fix plus no access code on iPhone/iPad, PR #61) is in
+        TestFlight and is a **draft** production release in Play Console. It goes to Apple only after 1.0 is
+        approved, as a 1.0.1 update (it needs a new version number then, since 1.0 will be released).
+      - **Google Play: not confirmed.** Whether production build 7 (sent Nov 25) was approved and is live, and
+        whether the build 9 draft has been sent, has not been checked from here.
+      Next: when Apple approves (release is automatic), confirm 1.0 is live on the App Store; check build 7's
+      status in Play Console; then decide whether to roll out the build 9 Play draft and send build 9 to Apple
+      as 1.0.1.
 - [x] **Build 7 uploaded to both stores** (Nov 25), 1.0.0 (7): build 6 plus the iPhone privacy file listing
       Analytics beside App functionality for purchase history, so it matches the published App Store privacy
       labels. Google Play: released to Internal testing (84.6 MB, no stray copies). App Store: uploaded to
