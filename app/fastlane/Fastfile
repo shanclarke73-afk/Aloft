@@ -6,6 +6,7 @@
 #   bundle exec fastlane android check           # test the Play key without changing anything
 #   bundle exec fastlane android internal        # build the prod AAB and release it to Internal testing
 #   bundle exec fastlane android production      # build the prod AAB and add it to a DRAFT production release
+#   bundle exec fastlane android beta_app        # build "Aloft Beta" (its own app and data) for its Internal testing
 #
 # Nothing here submits for review or touches store listings, screenshots or metadata:
 # those stay manual in App Store Connect and Play Console.
@@ -21,6 +22,8 @@ RELEASE_DEFINES = File.join(APP_ROOT, "dart_defines.release.json")
 DART_DEFINES = "--dart-define-from-file=#{RELEASE_DEFINES.shellescape}"
 IOS_BUNDLE_ID = "com.shannonsonlinebookkeeping.aloft"
 IOS_TEAM_ID = "F3DV378SF7"
+ANDROID_PACKAGE = "com.shannonsonlinebookkeeping.aloft"
+ANDROID_BETA_PACKAGE = "#{ANDROID_PACKAGE}.beta"
 
 def pubspec_version
   line = File.read(PUBSPEC)[/^version:\s*(\S+)/, 1] or UI.user_error!("No version: line in pubspec.yaml")
@@ -123,17 +126,19 @@ platform :android do
     File.expand_path(ENV["PLAY_JSON_KEY_PATH"])
   end
 
-  private_lane :build_aab do
+  private_lane :build_aab do |options|
     unless File.exist?(File.join(APP_ROOT, "android/key.properties"))
       UI.user_error!("android/key.properties is missing, so the bundle would be signed with the debug key and Play would reject it. See docs/android-signing.md.")
     end
-    flutter("build appbundle --release #{DART_DEFINES}")
+    beta = options && options[:beta] ? " -P aloftBeta=true" : ""
+    flutter("build appbundle --release #{DART_DEFINES}#{beta}")
     File.join(APP_ROOT, "build/app/outputs/bundle/release/app-release.aab")
   end
 
   private_lane :upload_aab do |options|
     upload_to_play_store(
       json_key: play_key,
+      package_name: options[:package_name] || ANDROID_PACKAGE,
       aab: options[:aab],
       track: options[:track],
       release_status: options[:status],
@@ -158,6 +163,21 @@ platform :android do
     draft = options[:draft]
     upload_aab(aab: build_aab, track: "internal", status: draft ? "draft" : "completed")
     UI.success(draft ? "Draft Internal testing release created. Roll it out in Play Console." : "Released to Internal testing.")
+  end
+
+  # "Aloft Beta" is a separate app in Play Console (com.shannonsonlinebookkeeping.aloft.beta),
+  # so it installs next to the store app and keeps its own data. Play won't take the very first
+  # bundle of a new app through the API: upload that one by hand in Play Console (the .aab path
+  # is printed), then this lane works. draft:true leaves the release as a draft.
+  desc "Build Aloft Beta and release it to its own Internal testing track"
+  lane :beta_app do |options|
+    aab = build_aab(beta: true)
+    if options[:build_only]
+      UI.success("Built #{aab}. Upload it in Play Console under Aloft Beta → Internal testing.")
+      next
+    end
+    upload_aab(aab: aab, package_name: ANDROID_BETA_PACKAGE, track: "internal", status: options[:draft] ? "draft" : "completed")
+    UI.success("Aloft Beta released to its Internal testing track.")
   end
 
   desc "Build the prod AAB and add it to a draft production release (finish it in Play Console)"
