@@ -37,6 +37,7 @@ android {
     defaultConfig {
         applicationId = "com.shannonsonlinebookkeeping.aloft" + if (isBeta) ".beta" else ""
         manifestPlaceholders["appLabel"] = if (isBeta) "Aloft Beta" else "Aloft"
+        manifestPlaceholders["appIcon"] = if (isBeta) "@mipmap/ic_launcher_beta" else "@mipmap/ic_launcher"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = 26

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Aloft Beta's icon: the Aloft icon with a BETA band (drawn from it by a one-off script;
+     re-make it if the icon changes). -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+  <background android:drawable="@color/ic_launcher_background"/>
+  <foreground android:drawable="@drawable/ic_launcher_foreground_beta"/>
+</adaptive-icon>
