@@ -362,7 +362,7 @@ DateTime? _date(String s, DateTime now) {
 }
 
 /// The pharmacy's name: the start of a line that ends in PHARMACY or similar, such as
-/// "REVIVE RX PHARMACY", without an address after it. Sentences that mention a pharmacy are
+/// "SAMPLE RX PHARMACY", without an address after it. Sentences that mention a pharmacy are
 /// skipped by keeping to five words.
 String? _pharmacy(List<String> lines) {
   final name = RegExp(r"^([A-Z0-9&'. -]{0,40}\b(?:PHARMACY|APOTHECARY|COMPOUNDING|PHARMACEUTICALS?))\b");
