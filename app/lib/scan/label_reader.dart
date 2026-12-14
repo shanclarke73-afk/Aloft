@@ -1,0 +1,95 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../dose/dose_math.dart';
+import 'label_parser.dart';
+
+/// Thrown when the phone couldn't read text from a photo at all.
+class LabelUnreadable implements Exception {
+  const LabelUnreadable();
+}
+
+/// Reads the text printed in a photo, on the phone itself: nothing is sent anywhere.
+abstract class LabelReader {
+  /// The text found, once for each way up the photo was tried. Labels are often photographed
+  /// sideways, so the phone reads it upright and turned both ways.
+  Future<List<String>> read(File photo);
+}
+
+/// Apple's Vision on iPhone and Google's ML Kit on Android, through the `aloft/text` channel
+/// (ios/Runner/AppDelegate.swift and MainActivity.kt). Both run offline.
+class DeviceLabelReader implements LabelReader {
+  static const _channel = MethodChannel('aloft/text');
+
+  @override
+  Future<List<String>> read(File photo) async {
+    try {
+      final texts = await _channel.invokeListMethod<String>('read', {'path': photo.path});
+      return texts ?? const [];
+    } on PlatformException {
+      throw const LabelUnreadable();
+    } on MissingPluginException {
+      throw const LabelUnreadable();
+    }
+  }
+}
+
+/// Reads every photo and puts what was found together. For each photo, the way up that finds
+/// the most is used; across photos, the first value found for each field wins, since a label
+/// that wraps around a vial is usually photographed from the front first.
+Future<LabelScan> scanLabels(LabelReader reader, List<File> photos, {DateTime? now}) async {
+  final scans = <LabelScan>[];
+  var readAny = false;
+  for (final photo in photos) {
+    List<String> texts;
+    try {
+      texts = await reader.read(photo);
+      readAny = true;
+    } on LabelUnreadable {
+      continue;
+    }
+    LabelScan? best;
+    for (final text in texts) {
+      final scan = parseLabel(text, now: now);
+      if (best == null || scan.foundNames.length > best.foundNames.length) best = scan;
+    }
+    if (best != null) scans.add(best);
+  }
+  if (!readAny && photos.isNotEmpty) throw const LabelUnreadable();
+  return mergeScans(scans);
+}
+
+LabelScan mergeScans(List<LabelScan> scans) {
+  T? first<T>(T? Function(LabelScan s) pick) {
+    for (final s in scans) {
+      final v = pick(s);
+      if (v != null) return v;
+    }
+    return null;
+  }
+
+  // The strength and its "per mL" belong together, so they come from the same photo.
+  final strength = scans.where((s) => s.strengthMg != null).firstOrNull;
+  final dose = scans.where((s) => s.doseAmount != null).firstOrNull;
+  final additives = <String, Additive>{
+    for (final s in scans.reversed)
+      for (final a in s.additives) a.name: a,
+  };
+  return LabelScan(
+    drug: first((s) => s.drug),
+    strengthMg: strength?.strengthMg,
+    strengthPerMl: strength?.strengthPerMl,
+    volumeMl: first((s) => s.volumeMl),
+    additives: additives.values.toList(),
+    lot: first((s) => s.lot),
+    useBy: first((s) => s.useBy),
+    pharmacy: first((s) => s.pharmacy),
+    doseAmount: dose?.doseAmount,
+    doseUnit: dose?.doseUnit,
+  );
+}
+
+/// Tests override this with a fake.
+final labelReaderProvider = Provider<LabelReader>((ref) => DeviceLabelReader());

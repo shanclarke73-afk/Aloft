@@ -137,7 +137,11 @@ extension BackupData on AloftDatabase {
     sideEffects,
     dayNotes,
     progressPhotos,
+    labelPhotos,
   ];
+
+  /// Tables whose rows name a file in the photos folder.
+  List<TableInfo<Table, Object?>> get _photoTables => [progressPhotos, labelPhotos];
 
   /// Deletes everything the person has entered: medications, shots, weights, side effects,
   /// notes, photos and their files, the goal weight and height. Units, reminder switches and
@@ -177,12 +181,17 @@ extension BackupData on AloftDatabase {
   }) async {
     final tables = await _dump();
     // Without the files, photo records would point at nothing after a restore.
-    if (!includePhotos) tables[progressPhotos.actualTableName] = [];
+    if (!includePhotos) {
+      for (final table in _photoTables) {
+        tables[table.actualTableName] = [];
+      }
+    }
     final photoPaths = [
-      for (final row in tables[progressPhotos.actualTableName]!)
-        if (_safePhotoName.hasMatch(row['file_name'] as String) &&
-            File(p.join(photoFolder.path, row['file_name'] as String)).existsSync())
-          p.join(photoFolder.path, row['file_name'] as String),
+      for (final table in _photoTables)
+        for (final row in tables[table.actualTableName]!)
+          if (_safePhotoName.hasMatch(row['file_name'] as String) &&
+              File(p.join(photoFolder.path, row['file_name'] as String)).existsSync())
+            p.join(photoFolder.path, row['file_name'] as String),
     ];
     final summary = BackupSummary(
       createdAt: now ?? DateTime.now(),
@@ -223,8 +232,9 @@ extension BackupData on AloftDatabase {
     try {
       final zipPath = backup.file.path, stagingPath = staging.path, secret = backup.password;
       final wanted = {
-        for (final row in backup.tables[progressPhotos.actualTableName] ?? const <Map<String, Object?>>[])
-          if (row['file_name'] case final String name when _safePhotoName.hasMatch(name)) name,
+        for (final table in _photoTables)
+          for (final row in backup.tables[table.actualTableName] ?? const <Map<String, Object?>>[])
+            if (row['file_name'] case final String name when _safePhotoName.hasMatch(name)) name,
       };
       try {
         await _unzipPhotos(zipPath, secret, stagingPath, wanted);
@@ -274,7 +284,7 @@ extension BackupData on AloftDatabase {
                 ]);
                 continue;
               }
-              if (table == progressPhotos) {
+              if (_photoTables.contains(table)) {
                 final fileName = row['file_name'];
                 // Only names Aloft itself makes; anything else could point outside the photos folder.
                 if (fileName is! String || !_safePhotoName.hasMatch(fileName)) continue;
@@ -312,7 +322,10 @@ extension BackupData on AloftDatabase {
       }
       if (replace) {
         // Photo files that no record points at any more.
-        final kept = {for (final row in await select(progressPhotos).get()) row.fileName};
+        final kept = {
+          for (final row in await select(progressPhotos).get()) row.fileName,
+          for (final row in await select(labelPhotos).get()) row.fileName,
+        };
         for (final file in photoFolder.listSync().whereType<File>()) {
           if (!kept.contains(p.basename(file.path))) file.deleteSync();
         }

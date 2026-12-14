@@ -2,6 +2,8 @@ package com.shannonsonlinebookkeeping.aloft
 
 import android.content.ContentValues
 import android.content.Intent
+import android.graphics.BitmapFactory
+import android.media.ExifInterface
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -10,6 +12,9 @@ import android.view.WindowManager
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import java.io.File
 
 // FlutterFragmentActivity is required by local_auth (fingerprint / face / PIN prompt).
@@ -28,6 +33,48 @@ class MainActivity : FlutterFragmentActivity() {
                     result.success(null)
                 } else {
                     result.notImplemented()
+                }
+            }
+
+        // Reads the text on a vial label photo, on the phone (ML Kit, bundled model, no network).
+        // Labels are often photographed sideways, so it reads the photo upright and turned
+        // both ways, and returns all three; the app keeps whichever finds the most.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "aloft/text")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "read") {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                val path = call.argument<String>("path")
+                val bitmap = path?.let { BitmapFactory.decodeFile(it) }
+                if (path == null || bitmap == null) {
+                    result.error("unreadable", "The photo couldn't be opened.", null)
+                    return@setMethodCallHandler
+                }
+                val upright = try {
+                    when (ExifInterface(path).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
+                        ExifInterface.ORIENTATION_ROTATE_90 -> 90
+                        ExifInterface.ORIENTATION_ROTATE_180 -> 180
+                        ExifInterface.ORIENTATION_ROTATE_270 -> 270
+                        else -> 0
+                    }
+                } catch (e: Exception) {
+                    0
+                }
+                val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+                val turns = listOf(0, 90, 270)
+                val texts = MutableList(turns.size) { "" }
+                var left = turns.size
+                turns.forEachIndexed { i, turn ->
+                    recognizer.process(InputImage.fromBitmap(bitmap, (upright + turn) % 360))
+                        .addOnSuccessListener { texts[i] = it.text }
+                        .addOnCompleteListener {
+                            left -= 1
+                            if (left == 0) {
+                                recognizer.close()
+                                result.success(texts)
+                            }
+                        }
                 }
             }
 

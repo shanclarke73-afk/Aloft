@@ -256,6 +256,18 @@ class ProgressPhotos extends Table with RecordColumns {
   TextColumn get fileName => text()();
 }
 
+/// A photo of a vial's label or the pharmacy sticker (SPEC 6.3), kept with that vial so it can
+/// be looked at later, for example after a recall. Stored in the same private folder as
+/// progress photos, and removed with its vial.
+@DataClassName('LabelPhoto')
+class LabelPhotos extends Table with RecordColumns {
+  TextColumn get supplyId => text().references(Supplies, #id, onDelete: KeyAction.cascade)();
+  DateTimeColumn get takenAt => dateTime()();
+
+  /// The file's name inside the photos folder, as for progress photos.
+  TextColumn get fileName => text()();
+}
+
 @DriftDatabase(
   tables: [
     AppSettingsTable,
@@ -267,13 +279,14 @@ class ProgressPhotos extends Table with RecordColumns {
     SideEffects,
     DayNotes,
     ProgressPhotos,
+    LabelPhotos,
   ],
 )
 class AloftDatabase extends _$AloftDatabase {
   AloftDatabase(super.executor);
 
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -319,6 +332,7 @@ class AloftDatabase extends _$AloftDatabase {
           await m.addColumn(appSettingsTable, appSettingsTable.backupReminderSnoozedUntil);
         }
       }
+      if (from < 10) await m.createTable(labelPhotos);
     },
     beforeOpen: (details) => customStatement('PRAGMA foreign_keys = ON'),
   );

@@ -5067,6 +5067,355 @@ class ProgressPhotosCompanion extends UpdateCompanion<ProgressPhoto> {
   }
 }
 
+class $LabelPhotosTable extends LabelPhotos with TableInfo<$LabelPhotosTable, LabelPhoto> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LabelPhotosTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    clientDefault: newId,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    clientDefault: DateTime.now,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta('updatedAt');
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    clientDefault: DateTime.now,
+  );
+  static const VerificationMeta _supplyIdMeta = const VerificationMeta('supplyId');
+  @override
+  late final GeneratedColumn<String> supplyId = GeneratedColumn<String>(
+    'supply_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('REFERENCES supplies (id) ON DELETE CASCADE'),
+  );
+  static const VerificationMeta _takenAtMeta = const VerificationMeta('takenAt');
+  @override
+  late final GeneratedColumn<DateTime> takenAt = GeneratedColumn<DateTime>(
+    'taken_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _fileNameMeta = const VerificationMeta('fileName');
+  @override
+  late final GeneratedColumn<String> fileName = GeneratedColumn<String>(
+    'file_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, createdAt, updatedAt, supplyId, takenAt, fileName];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'label_photos';
+  @override
+  VerificationContext validateIntegrity(Insertable<LabelPhoto> instance, {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta, createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(_updatedAtMeta, updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
+    }
+    if (data.containsKey('supply_id')) {
+      context.handle(_supplyIdMeta, supplyId.isAcceptableOrUnknown(data['supply_id']!, _supplyIdMeta));
+    } else if (isInserting) {
+      context.missing(_supplyIdMeta);
+    }
+    if (data.containsKey('taken_at')) {
+      context.handle(_takenAtMeta, takenAt.isAcceptableOrUnknown(data['taken_at']!, _takenAtMeta));
+    } else if (isInserting) {
+      context.missing(_takenAtMeta);
+    }
+    if (data.containsKey('file_name')) {
+      context.handle(_fileNameMeta, fileName.isAcceptableOrUnknown(data['file_name']!, _fileNameMeta));
+    } else if (isInserting) {
+      context.missing(_fileNameMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  LabelPhoto map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LabelPhoto(
+      id: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      createdAt: attachedDatabase.typeMapping.read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
+      updatedAt: attachedDatabase.typeMapping.read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
+      supplyId: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}supply_id'])!,
+      takenAt: attachedDatabase.typeMapping.read(DriftSqlType.dateTime, data['${effectivePrefix}taken_at'])!,
+      fileName: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}file_name'])!,
+    );
+  }
+
+  @override
+  $LabelPhotosTable createAlias(String alias) {
+    return $LabelPhotosTable(attachedDatabase, alias);
+  }
+}
+
+class LabelPhoto extends DataClass implements Insertable<LabelPhoto> {
+  final String id;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final String supplyId;
+  final DateTime takenAt;
+
+  /// The file's name inside the photos folder, as for progress photos.
+  final String fileName;
+  const LabelPhoto({
+    required this.id,
+    required this.createdAt,
+    required this.updatedAt,
+    required this.supplyId,
+    required this.takenAt,
+    required this.fileName,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    map['supply_id'] = Variable<String>(supplyId);
+    map['taken_at'] = Variable<DateTime>(takenAt);
+    map['file_name'] = Variable<String>(fileName);
+    return map;
+  }
+
+  LabelPhotosCompanion toCompanion(bool nullToAbsent) {
+    return LabelPhotosCompanion(
+      id: Value(id),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      supplyId: Value(supplyId),
+      takenAt: Value(takenAt),
+      fileName: Value(fileName),
+    );
+  }
+
+  factory LabelPhoto.fromJson(Map<String, dynamic> json, {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LabelPhoto(
+      id: serializer.fromJson<String>(json['id']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      supplyId: serializer.fromJson<String>(json['supplyId']),
+      takenAt: serializer.fromJson<DateTime>(json['takenAt']),
+      fileName: serializer.fromJson<String>(json['fileName']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'supplyId': serializer.toJson<String>(supplyId),
+      'takenAt': serializer.toJson<DateTime>(takenAt),
+      'fileName': serializer.toJson<String>(fileName),
+    };
+  }
+
+  LabelPhoto copyWith({
+    String? id,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    String? supplyId,
+    DateTime? takenAt,
+    String? fileName,
+  }) => LabelPhoto(
+    id: id ?? this.id,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    supplyId: supplyId ?? this.supplyId,
+    takenAt: takenAt ?? this.takenAt,
+    fileName: fileName ?? this.fileName,
+  );
+  LabelPhoto copyWithCompanion(LabelPhotosCompanion data) {
+    return LabelPhoto(
+      id: data.id.present ? data.id.value : this.id,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      supplyId: data.supplyId.present ? data.supplyId.value : this.supplyId,
+      takenAt: data.takenAt.present ? data.takenAt.value : this.takenAt,
+      fileName: data.fileName.present ? data.fileName.value : this.fileName,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LabelPhoto(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('supplyId: $supplyId, ')
+          ..write('takenAt: $takenAt, ')
+          ..write('fileName: $fileName')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, createdAt, updatedAt, supplyId, takenAt, fileName);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LabelPhoto &&
+          other.id == this.id &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.supplyId == this.supplyId &&
+          other.takenAt == this.takenAt &&
+          other.fileName == this.fileName);
+}
+
+class LabelPhotosCompanion extends UpdateCompanion<LabelPhoto> {
+  final Value<String> id;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<String> supplyId;
+  final Value<DateTime> takenAt;
+  final Value<String> fileName;
+  final Value<int> rowid;
+  const LabelPhotosCompanion({
+    this.id = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.supplyId = const Value.absent(),
+    this.takenAt = const Value.absent(),
+    this.fileName = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LabelPhotosCompanion.insert({
+    this.id = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    required String supplyId,
+    required DateTime takenAt,
+    required String fileName,
+    this.rowid = const Value.absent(),
+  }) : supplyId = Value(supplyId),
+       takenAt = Value(takenAt),
+       fileName = Value(fileName);
+  static Insertable<LabelPhoto> custom({
+    Expression<String>? id,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<String>? supplyId,
+    Expression<DateTime>? takenAt,
+    Expression<String>? fileName,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (supplyId != null) 'supply_id': supplyId,
+      if (takenAt != null) 'taken_at': takenAt,
+      if (fileName != null) 'file_name': fileName,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LabelPhotosCompanion copyWith({
+    Value<String>? id,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<String>? supplyId,
+    Value<DateTime>? takenAt,
+    Value<String>? fileName,
+    Value<int>? rowid,
+  }) {
+    return LabelPhotosCompanion(
+      id: id ?? this.id,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      supplyId: supplyId ?? this.supplyId,
+      takenAt: takenAt ?? this.takenAt,
+      fileName: fileName ?? this.fileName,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (supplyId.present) {
+      map['supply_id'] = Variable<String>(supplyId.value);
+    }
+    if (takenAt.present) {
+      map['taken_at'] = Variable<DateTime>(takenAt.value);
+    }
+    if (fileName.present) {
+      map['file_name'] = Variable<String>(fileName.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LabelPhotosCompanion(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('supplyId: $supplyId, ')
+          ..write('takenAt: $takenAt, ')
+          ..write('fileName: $fileName, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AloftDatabase extends GeneratedDatabase {
   _$AloftDatabase(QueryExecutor e) : super(e);
   $AloftDatabaseManager get managers => $AloftDatabaseManager(this);
@@ -5079,6 +5428,7 @@ abstract class _$AloftDatabase extends GeneratedDatabase {
   late final $SideEffectsTable sideEffects = $SideEffectsTable(this);
   late final $DayNotesTable dayNotes = $DayNotesTable(this);
   late final $ProgressPhotosTable progressPhotos = $ProgressPhotosTable(this);
+  late final $LabelPhotosTable labelPhotos = $LabelPhotosTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables => allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
@@ -5092,6 +5442,7 @@ abstract class _$AloftDatabase extends GeneratedDatabase {
     sideEffects,
     dayNotes,
     progressPhotos,
+    labelPhotos,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -5114,6 +5465,10 @@ abstract class _$AloftDatabase extends GeneratedDatabase {
     WritePropagation(
       on: TableUpdateQuery.onTableName('medications', limitUpdateKind: UpdateKind.delete),
       result: [TableUpdate('side_effects', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName('supplies', limitUpdateKind: UpdateKind.delete),
+      result: [TableUpdate('label_photos', kind: UpdateKind.delete)],
     ),
   ]);
 }
@@ -6066,6 +6421,19 @@ final class $$SuppliesTableReferences extends BaseReferences<_$AloftDatabase, $S
     final cache = $_typedResult.readTableOrNull(_dosesRefsTable($_db));
     return ProcessedTableManager(manager.$state.copyWith(prefetchedData: cache));
   }
+
+  static MultiTypedResultKey<$LabelPhotosTable, List<LabelPhoto>> _labelPhotosRefsTable(_$AloftDatabase db) =>
+      MultiTypedResultKey.fromTable(db.labelPhotos, aliasName: 'supplies__id__label_photos__supply_id');
+
+  $$LabelPhotosTableProcessedTableManager get labelPhotosRefs {
+    final manager = $$LabelPhotosTableTableManager(
+      $_db,
+      $_db.labelPhotos,
+    ).filter((f) => f.supplyId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_labelPhotosRefsTable($_db));
+    return ProcessedTableManager(manager.$state.copyWith(prefetchedData: cache));
+  }
 }
 
 class $$SuppliesTableFilterComposer extends Composer<_$AloftDatabase, $SuppliesTable> {
@@ -6150,6 +6518,24 @@ class $$SuppliesTableFilterComposer extends Composer<_$AloftDatabase, $SuppliesT
           $$DosesTableFilterComposer(
             $db: $db,
             $table: $db.doses,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> labelPhotosRefs(Expression<bool> Function($$LabelPhotosTableFilterComposer f) f) {
+    final $$LabelPhotosTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.labelPhotos,
+      getReferencedColumn: (t) => t.supplyId,
+      builder: (joinBuilder, {$addJoinBuilderToRootComposer, $removeJoinBuilderFromRootComposer}) =>
+          $$LabelPhotosTableFilterComposer(
+            $db: $db,
+            $table: $db.labelPhotos,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
@@ -6314,6 +6700,24 @@ class $$SuppliesTableAnnotationComposer extends Composer<_$AloftDatabase, $Suppl
     );
     return f(composer);
   }
+
+  Expression<T> labelPhotosRefs<T extends Object>(Expression<T> Function($$LabelPhotosTableAnnotationComposer a) f) {
+    final $$LabelPhotosTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.labelPhotos,
+      getReferencedColumn: (t) => t.supplyId,
+      builder: (joinBuilder, {$addJoinBuilderToRootComposer, $removeJoinBuilderFromRootComposer}) =>
+          $$LabelPhotosTableAnnotationComposer(
+            $db: $db,
+            $table: $db.labelPhotos,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$SuppliesTableTableManager
@@ -6329,7 +6733,7 @@ class $$SuppliesTableTableManager
           $$SuppliesTableUpdateCompanionBuilder,
           (Supply, $$SuppliesTableReferences),
           Supply,
-          PrefetchHooks Function({bool medicationId, bool dosesRefs})
+          PrefetchHooks Function({bool medicationId, bool dosesRefs, bool labelPhotosRefs})
         > {
   $$SuppliesTableTableManager(_$AloftDatabase db, $SuppliesTable table)
     : super(
@@ -6422,10 +6826,10 @@ class $$SuppliesTableTableManager
           withReferenceMapper: (p0) => p0
               .map((e) => (e.readTable<$SuppliesTable, Supply>(table), $$SuppliesTableReferences(db, table, e)))
               .toList(),
-          prefetchHooksCallback: ({medicationId = false, dosesRefs = false}) {
+          prefetchHooksCallback: ({medicationId = false, dosesRefs = false, labelPhotosRefs = false}) {
             return PrefetchHooks(
               db: db,
-              explicitlyWatchedTables: [if (dosesRefs) db.doses],
+              explicitlyWatchedTables: [if (dosesRefs) db.doses, if (labelPhotosRefs) db.labelPhotos],
               addJoins:
                   <
                     T extends TableManagerState<
@@ -6464,6 +6868,15 @@ class $$SuppliesTableTableManager
                       referencedColumn: 'supply_id',
                       typedResults: items,
                     ),
+                  if (labelPhotosRefs)
+                    await $_getPrefetchedDataByColumns<Supply, $SuppliesTable, LabelPhoto, $LabelPhotosTable>(
+                      currentTable: table,
+                      referencedTable: $$SuppliesTableReferences._labelPhotosRefsTable(db),
+                      managerFromTypedResult: (p0) => $$SuppliesTableReferences(db, table, p0).labelPhotosRefs,
+                      currentColumn: 'id',
+                      referencedColumn: 'supply_id',
+                      typedResults: items,
+                    ),
                 ];
               },
             );
@@ -6484,7 +6897,7 @@ typedef $$SuppliesTableProcessedTableManager =
       $$SuppliesTableUpdateCompanionBuilder,
       (Supply, $$SuppliesTableReferences),
       Supply,
-      PrefetchHooks Function({bool medicationId, bool dosesRefs})
+      PrefetchHooks Function({bool medicationId, bool dosesRefs, bool labelPhotosRefs})
     >;
 typedef $$PrescriptionsTableCreateCompanionBuilder = PrescriptionsCompanion Function({
   Value<String> id,
@@ -8136,6 +8549,278 @@ typedef $$ProgressPhotosTableProcessedTableManager =
       ProgressPhoto,
       PrefetchHooks Function()
     >;
+typedef $$LabelPhotosTableCreateCompanionBuilder = LabelPhotosCompanion Function({
+  Value<String> id,
+  Value<DateTime> createdAt,
+  Value<DateTime> updatedAt,
+  required String supplyId,
+  required DateTime takenAt,
+  required String fileName,
+  Value<int> rowid,
+});
+typedef $$LabelPhotosTableUpdateCompanionBuilder = LabelPhotosCompanion Function({
+  Value<String> id,
+  Value<DateTime> createdAt,
+  Value<DateTime> updatedAt,
+  Value<String> supplyId,
+  Value<DateTime> takenAt,
+  Value<String> fileName,
+  Value<int> rowid,
+});
+
+final class $$LabelPhotosTableReferences extends BaseReferences<_$AloftDatabase, $LabelPhotosTable, LabelPhoto> {
+  $$LabelPhotosTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $SuppliesTable _supplyIdTable(_$AloftDatabase db) =>
+      db.supplies.createAlias('label_photos__supply_id__supplies__id');
+
+  $$SuppliesTableProcessedTableManager get supplyId {
+    final $_column = $_itemColumn<String>('supply_id')!;
+
+    final manager = $$SuppliesTableTableManager($_db, $_db.supplies).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_supplyIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(manager.$state.copyWith(prefetchedData: [item]));
+  }
+}
+
+class $$LabelPhotosTableFilterComposer extends Composer<_$AloftDatabase, $LabelPhotosTable> {
+  $$LabelPhotosTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get takenAt =>
+      $composableBuilder(column: $table.takenAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get fileName =>
+      $composableBuilder(column: $table.fileName, builder: (column) => ColumnFilters(column));
+
+  $$SuppliesTableFilterComposer get supplyId {
+    final $$SuppliesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.supplyId,
+      referencedTable: $db.supplies,
+      getReferencedColumn: (t) => t.id,
+      builder: (joinBuilder, {$addJoinBuilderToRootComposer, $removeJoinBuilderFromRootComposer}) =>
+          $$SuppliesTableFilterComposer(
+            $db: $db,
+            $table: $db.supplies,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$LabelPhotosTableOrderingComposer extends Composer<_$AloftDatabase, $LabelPhotosTable> {
+  $$LabelPhotosTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get takenAt =>
+      $composableBuilder(column: $table.takenAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get fileName =>
+      $composableBuilder(column: $table.fileName, builder: (column) => ColumnOrderings(column));
+
+  $$SuppliesTableOrderingComposer get supplyId {
+    final $$SuppliesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.supplyId,
+      referencedTable: $db.supplies,
+      getReferencedColumn: (t) => t.id,
+      builder: (joinBuilder, {$addJoinBuilderToRootComposer, $removeJoinBuilderFromRootComposer}) =>
+          $$SuppliesTableOrderingComposer(
+            $db: $db,
+            $table: $db.supplies,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$LabelPhotosTableAnnotationComposer extends Composer<_$AloftDatabase, $LabelPhotosTable> {
+  $$LabelPhotosTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id => $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt => $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt => $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get takenAt => $composableBuilder(column: $table.takenAt, builder: (column) => column);
+
+  GeneratedColumn<String> get fileName => $composableBuilder(column: $table.fileName, builder: (column) => column);
+
+  $$SuppliesTableAnnotationComposer get supplyId {
+    final $$SuppliesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.supplyId,
+      referencedTable: $db.supplies,
+      getReferencedColumn: (t) => t.id,
+      builder: (joinBuilder, {$addJoinBuilderToRootComposer, $removeJoinBuilderFromRootComposer}) =>
+          $$SuppliesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.supplies,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$LabelPhotosTableTableManager
+    extends
+        RootTableManager<
+          _$AloftDatabase,
+          $LabelPhotosTable,
+          LabelPhoto,
+          $$LabelPhotosTableFilterComposer,
+          $$LabelPhotosTableOrderingComposer,
+          $$LabelPhotosTableAnnotationComposer,
+          $$LabelPhotosTableCreateCompanionBuilder,
+          $$LabelPhotosTableUpdateCompanionBuilder,
+          (LabelPhoto, $$LabelPhotosTableReferences),
+          LabelPhoto,
+          PrefetchHooks Function({bool supplyId})
+        > {
+  $$LabelPhotosTableTableManager(_$AloftDatabase db, $LabelPhotosTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () => $$LabelPhotosTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () => $$LabelPhotosTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () => $$LabelPhotosTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<String> supplyId = const Value.absent(),
+                Value<DateTime> takenAt = const Value.absent(),
+                Value<String> fileName = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LabelPhotosCompanion(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                supplyId: supplyId,
+                takenAt: takenAt,
+                fileName: fileName,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                required String supplyId,
+                required DateTime takenAt,
+                required String fileName,
+                Value<int> rowid = const Value.absent(),
+              }) => LabelPhotosCompanion.insert(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                supplyId: supplyId,
+                takenAt: takenAt,
+                fileName: fileName,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (e.readTable<$LabelPhotosTable, LabelPhoto>(table), $$LabelPhotosTableReferences(db, table, e)),
+              )
+              .toList(),
+          prefetchHooksCallback: ({supplyId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (supplyId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.supplyId,
+                        referencedTable: $$LabelPhotosTableReferences._supplyIdTable(db),
+                        referencedColumn: $$LabelPhotosTableReferences._supplyIdTable(db).id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$LabelPhotosTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AloftDatabase,
+      $LabelPhotosTable,
+      LabelPhoto,
+      $$LabelPhotosTableFilterComposer,
+      $$LabelPhotosTableOrderingComposer,
+      $$LabelPhotosTableAnnotationComposer,
+      $$LabelPhotosTableCreateCompanionBuilder,
+      $$LabelPhotosTableUpdateCompanionBuilder,
+      (LabelPhoto, $$LabelPhotosTableReferences),
+      LabelPhoto,
+      PrefetchHooks Function({bool supplyId})
+    >;
 
 class $AloftDatabaseManager {
   final _$AloftDatabase _db;
@@ -8150,4 +8835,5 @@ class $AloftDatabaseManager {
   $$SideEffectsTableTableManager get sideEffects => $$SideEffectsTableTableManager(_db, _db.sideEffects);
   $$DayNotesTableTableManager get dayNotes => $$DayNotesTableTableManager(_db, _db.dayNotes);
   $$ProgressPhotosTableTableManager get progressPhotos => $$ProgressPhotosTableTableManager(_db, _db.progressPhotos);
+  $$LabelPhotosTableTableManager get labelPhotos => $$LabelPhotosTableTableManager(_db, _db.labelPhotos);
 }

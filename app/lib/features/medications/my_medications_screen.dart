@@ -1,8 +1,12 @@
+import 'dart:io';
+
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/database.dart';
+import '../../data/label_photo_store.dart';
+import '../../photos/photo_picker.dart';
 import '../../data/medication_store.dart';
 import '../../dose/dose_math.dart';
 import '../../settings/settings.dart';
@@ -10,6 +14,7 @@ import '../../util/format.dart';
 import '../../widgets/form_widgets.dart';
 import '../../widgets/schedule_editor.dart';
 import 'catalog.dart';
+import 'label_scan.dart';
 import 'medication_limit.dart';
 import 'medication_setup_screen.dart';
 import '../../theme/aloft_theme.dart';
@@ -128,10 +133,20 @@ class _MedicationCard extends ConsumerWidget {
                 if (supply != null) action('Change dose', () => _changeDose(context, db), key: const Key('changeDose')),
                 action('Edit schedule', () => _editSchedule(context, db)),
                 if (isVial || isPill)
-                  action('Start new $container', () => _startNew(context, db), key: const Key('startNew')),
+                  action('Start new $container', () => _startNew(context, ref, db), key: const Key('startNew')),
                 if (supply != null && (isVial || isPill))
                   action('Finish this $container', () => _finish(context, db, container)),
                 if (supply?.volumeMl != null) action('Adjust what\'s left', () => _adjust(context, db)),
+                if (supply != null && isVial)
+                  action(
+                    'Label photos',
+                    () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => LabelPhotosScreen(supply: supply, title: 'Label photos'),
+                      ),
+                    ),
+                    key: const Key('labelPhotos'),
+                  ),
                 action(paused ? 'Resume' : 'Pause', () async {
                   // Resuming next to one that is already active is the same as adding a second.
                   if (paused && !await allowAnotherActive(context, ref, resuming: m)) return;
@@ -162,14 +177,26 @@ class _MedicationCard extends ConsumerWidget {
                       style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: scheme.onSurfaceVariant),
                     ),
                     for (final s in past)
-                      Text(
-                        [
-                          if (s.lotNumber != null) 'Lot ${s.lotNumber}',
-                          if (s.concentrationMgPerMl != null) '${formatNumber(s.concentrationMgPerMl!, 3)} mg/mL',
-                          if (s.pillStrengthMg != null) '${formatNumber(s.pillStrengthMg!, 2)} mg',
-                          'started ${formatMonthDay(context, s.dateOpened ?? s.createdAt)}',
-                        ].join(' · '),
-                        style: const TextStyle(fontSize: 13, height: 1.5),
+                      InkWell(
+                        onTap: !isVial
+                            ? null
+                            : () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => LabelPhotosScreen(
+                                    supply: s,
+                                    title: s.lotNumber == null ? 'Past vial' : 'Lot ${s.lotNumber}',
+                                  ),
+                                ),
+                              ),
+                        child: Text(
+                          [
+                            if (s.lotNumber != null) 'Lot ${s.lotNumber}',
+                            if (s.concentrationMgPerMl != null) '${formatNumber(s.concentrationMgPerMl!, 3)} mg/mL',
+                            if (s.pillStrengthMg != null) '${formatNumber(s.pillStrengthMg!, 2)} mg',
+                            'started ${formatMonthDay(context, s.dateOpened ?? s.createdAt)}',
+                          ].join(' · '),
+                          style: const TextStyle(fontSize: 13, height: 1.5),
+                        ),
                       ),
                   ],
                 );
@@ -286,8 +313,10 @@ class _MedicationCard extends ConsumerWidget {
     );
   }
 
-  Future<void> _startNew(BuildContext context, AloftDatabase db) {
+  Future<void> _startNew(BuildContext context, WidgetRef ref, AloftDatabase db) async {
     final old = detail.supply;
+    final labelPhotos = <File>[];
+    var filled = <String>[];
     final isPill = detail.medication.form == MedicationForm.oral;
     final strength = TextEditingController(
       text: switch (isPill ? old?.pillStrengthMg : old?.concentrationMgPerMl) {
@@ -304,7 +333,39 @@ class _MedicationCard extends ConsumerWidget {
     final strengthPer = TextEditingController(text: '1');
     final lot = TextEditingController();
     DateTime? useBy;
-    return _sheet(
+    final folder = ref.read(photoFolderProvider);
+
+    /// Fills in what the label gave, leaving anything already typed as it is.
+    Future<void> scan(StateSetter setState) async {
+      final scanned = await scanVialLabel(context, ref);
+      if (scanned == null) return;
+      final found = scanned.scan;
+      final now = <String>[];
+      if (found.strengthMg != null &&
+          (strength.text.trim().isEmpty || old?.concentrationMgPerMl == parseAmount(strength.text))) {
+        strength.text = formatNumber(found.strengthMg!, 3);
+        strengthPer.text = formatNumber(found.strengthPerMl ?? 1, 3);
+        now.add('strength');
+      }
+      if (found.volumeMl != null && (size.text.trim().isEmpty || old?.volumeMl == parseAmount(size.text))) {
+        size.text = formatNumber(found.volumeMl!, 2);
+        now.add('vial size');
+      }
+      if (found.lot != null && lot.text.trim().isEmpty) {
+        lot.text = found.lot!;
+        now.add('lot');
+      }
+      if (found.useBy != null && useBy == null) {
+        useBy = found.useBy;
+        now.add('use-by date');
+      }
+      setState(() {
+        labelPhotos.addAll(scanned.photos);
+        filled = {...filled, ...now}.toList();
+      });
+    }
+
+    await _sheet(
       context,
       title: isPill ? 'Start new bottle' : 'Start new vial',
       builder: (context, setState) {
@@ -332,6 +393,25 @@ class _MedicationCard extends ConsumerWidget {
         }
         final date = MaterialLocalizations.of(context);
         return [
+          if (!isPill && labelPhotos.isEmpty)
+            OutlinedButton.icon(
+              key: const Key('scan-label'),
+              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+              icon: const Icon(Icons.document_scanner_outlined),
+              label: const Text('Scan the new label'),
+              onPressed: () => scan(setState),
+            ),
+          if (labelPhotos.isNotEmpty) ...[
+            LabelPhotoStrip(
+              photos: labelPhotos,
+              onAdd: () => scan(setState),
+              onRemove: (photo) {
+                setState(() => labelPhotos.remove(photo));
+                discardScanPhotos([photo]);
+              },
+            ),
+            if (filledInLine(filled) case final line?) ...[const SizedBox(height: 12), InfoBox(line, warning: true)],
+          ],
           FieldLabel(isPill ? 'Strength per pill' : 'Strength, as printed on your label'),
           if (isPill)
             NumberField(
@@ -384,7 +464,7 @@ class _MedicationCard extends ConsumerWidget {
             onPressed: newStrength == null
                 ? null
                 : () async {
-                    await db.startNewSupply(
+                    final supply = await db.startNewSupply(
                       detail.medication,
                       SuppliesCompanion(
                         concentrationMgPerMl: Value(isPill ? null : newStrength),
@@ -398,6 +478,7 @@ class _MedicationCard extends ConsumerWidget {
                         beyondUseDate: Value(useBy),
                       ),
                     );
+                    await db.addLabelPhotos(folder, supply.id, labelPhotos);
                     if (context.mounted) Navigator.pop(context);
                   },
             child: Text(old == null ? 'Start' : 'Start, and finish the old one'),
@@ -405,6 +486,8 @@ class _MedicationCard extends ConsumerWidget {
         ];
       },
     );
+    // Temporary copies; the vial keeps its own.
+    await discardScanPhotos(labelPhotos);
   }
 
   Future<void> _finish(BuildContext context, AloftDatabase db, String container) async {

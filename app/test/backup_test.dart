@@ -62,6 +62,7 @@ void main() {
     'side_effects': (await db.select(db.sideEffects).get()).length,
     'day_notes': (await db.select(db.dayNotes).get()).length,
     'progress_photos': (await db.select(db.progressPhotos).get()).length,
+    'label_photos': (await db.select(db.labelPhotos).get()).length,
   };
   const full = {
     'medications': 1,
@@ -72,6 +73,7 @@ void main() {
     'side_effects': 1,
     'day_notes': 1,
     'progress_photos': 2,
+    'label_photos': 0,
   };
 
   setUp(() async {
