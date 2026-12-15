@@ -75,6 +75,15 @@ class $AppSettingsTableTable extends AppSettingsTable with TableInfo<$AppSetting
     defaultConstraints: GeneratedColumn.constraintIsAlways('CHECK ("hide_in_app_switcher" IN (0, 1))'),
     defaultValue: const Constant(true),
   );
+  @override
+  late final GeneratedColumnWithTypeConverter<DoseDisplay, String> doseDisplay = GeneratedColumn<String>(
+    'dose_display',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('both'),
+  ).withConverter<DoseDisplay>($AppSettingsTableTable.$converterdoseDisplay);
   static const VerificationMeta _remindShotsMeta = const VerificationMeta('remindShots');
   @override
   late final GeneratedColumn<bool> remindShots = GeneratedColumn<bool>(
@@ -164,6 +173,7 @@ class $AppSettingsTableTable extends AppSettingsTable with TableInfo<$AppSetting
     appLock,
     lockAfter,
     hideInAppSwitcher,
+    doseDisplay,
     remindShots,
     remindReorder,
     remindUseBy,
@@ -257,6 +267,9 @@ class $AppSettingsTableTable extends AppSettingsTable with TableInfo<$AppSetting
         DriftSqlType.bool,
         data['${effectivePrefix}hide_in_app_switcher'],
       )!,
+      doseDisplay: $AppSettingsTableTable.$converterdoseDisplay.fromSql(
+        attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}dose_display'])!,
+      ),
       remindShots: attachedDatabase.typeMapping.read(DriftSqlType.bool, data['${effectivePrefix}remind_shots'])!,
       remindReorder: attachedDatabase.typeMapping.read(DriftSqlType.bool, data['${effectivePrefix}remind_reorder'])!,
       remindUseBy: attachedDatabase.typeMapping.read(DriftSqlType.bool, data['${effectivePrefix}remind_use_by'])!,
@@ -288,6 +301,9 @@ class $AppSettingsTableTable extends AppSettingsTable with TableInfo<$AppSetting
   static JsonTypeConverter2<LockAfter, String, String> $converterlockAfter = const EnumNameConverter<LockAfter>(
     LockAfter.values,
   );
+  static JsonTypeConverter2<DoseDisplay, String, String> $converterdoseDisplay = const EnumNameConverter<DoseDisplay>(
+    DoseDisplay.values,
+  );
 }
 
 class AppSettings extends DataClass implements Insertable<AppSettings> {
@@ -298,6 +314,9 @@ class AppSettings extends DataClass implements Insertable<AppSettings> {
   final bool appLock;
   final LockAfter lockAfter;
   final bool hideInAppSwitcher;
+
+  /// How shots read in History: units and mg together, or just one of them.
+  final DoseDisplay doseDisplay;
   final bool remindShots;
   final bool remindReorder;
   final bool remindUseBy;
@@ -321,6 +340,7 @@ class AppSettings extends DataClass implements Insertable<AppSettings> {
     required this.appLock,
     required this.lockAfter,
     required this.hideInAppSwitcher,
+    required this.doseDisplay,
     required this.remindShots,
     required this.remindReorder,
     required this.remindUseBy,
@@ -348,6 +368,9 @@ class AppSettings extends DataClass implements Insertable<AppSettings> {
       map['lock_after'] = Variable<String>($AppSettingsTableTable.$converterlockAfter.toSql(lockAfter));
     }
     map['hide_in_app_switcher'] = Variable<bool>(hideInAppSwitcher);
+    {
+      map['dose_display'] = Variable<String>($AppSettingsTableTable.$converterdoseDisplay.toSql(doseDisplay));
+    }
     map['remind_shots'] = Variable<bool>(remindShots);
     map['remind_reorder'] = Variable<bool>(remindReorder);
     map['remind_use_by'] = Variable<bool>(remindUseBy);
@@ -376,6 +399,7 @@ class AppSettings extends DataClass implements Insertable<AppSettings> {
       appLock: Value(appLock),
       lockAfter: Value(lockAfter),
       hideInAppSwitcher: Value(hideInAppSwitcher),
+      doseDisplay: Value(doseDisplay),
       remindShots: Value(remindShots),
       remindReorder: Value(remindReorder),
       remindUseBy: Value(remindUseBy),
@@ -399,6 +423,9 @@ class AppSettings extends DataClass implements Insertable<AppSettings> {
       appLock: serializer.fromJson<bool>(json['appLock']),
       lockAfter: $AppSettingsTableTable.$converterlockAfter.fromJson(serializer.fromJson<String>(json['lockAfter'])),
       hideInAppSwitcher: serializer.fromJson<bool>(json['hideInAppSwitcher']),
+      doseDisplay: $AppSettingsTableTable.$converterdoseDisplay.fromJson(
+        serializer.fromJson<String>(json['doseDisplay']),
+      ),
       remindShots: serializer.fromJson<bool>(json['remindShots']),
       remindReorder: serializer.fromJson<bool>(json['remindReorder']),
       remindUseBy: serializer.fromJson<bool>(json['remindUseBy']),
@@ -420,6 +447,7 @@ class AppSettings extends DataClass implements Insertable<AppSettings> {
       'appLock': serializer.toJson<bool>(appLock),
       'lockAfter': serializer.toJson<String>($AppSettingsTableTable.$converterlockAfter.toJson(lockAfter)),
       'hideInAppSwitcher': serializer.toJson<bool>(hideInAppSwitcher),
+      'doseDisplay': serializer.toJson<String>($AppSettingsTableTable.$converterdoseDisplay.toJson(doseDisplay)),
       'remindShots': serializer.toJson<bool>(remindShots),
       'remindReorder': serializer.toJson<bool>(remindReorder),
       'remindUseBy': serializer.toJson<bool>(remindUseBy),
@@ -439,6 +467,7 @@ class AppSettings extends DataClass implements Insertable<AppSettings> {
     bool? appLock,
     LockAfter? lockAfter,
     bool? hideInAppSwitcher,
+    DoseDisplay? doseDisplay,
     bool? remindShots,
     bool? remindReorder,
     bool? remindUseBy,
@@ -455,6 +484,7 @@ class AppSettings extends DataClass implements Insertable<AppSettings> {
     appLock: appLock ?? this.appLock,
     lockAfter: lockAfter ?? this.lockAfter,
     hideInAppSwitcher: hideInAppSwitcher ?? this.hideInAppSwitcher,
+    doseDisplay: doseDisplay ?? this.doseDisplay,
     remindShots: remindShots ?? this.remindShots,
     remindReorder: remindReorder ?? this.remindReorder,
     remindUseBy: remindUseBy ?? this.remindUseBy,
@@ -475,6 +505,7 @@ class AppSettings extends DataClass implements Insertable<AppSettings> {
       appLock: data.appLock.present ? data.appLock.value : this.appLock,
       lockAfter: data.lockAfter.present ? data.lockAfter.value : this.lockAfter,
       hideInAppSwitcher: data.hideInAppSwitcher.present ? data.hideInAppSwitcher.value : this.hideInAppSwitcher,
+      doseDisplay: data.doseDisplay.present ? data.doseDisplay.value : this.doseDisplay,
       remindShots: data.remindShots.present ? data.remindShots.value : this.remindShots,
       remindReorder: data.remindReorder.present ? data.remindReorder.value : this.remindReorder,
       remindUseBy: data.remindUseBy.present ? data.remindUseBy.value : this.remindUseBy,
@@ -498,6 +529,7 @@ class AppSettings extends DataClass implements Insertable<AppSettings> {
           ..write('appLock: $appLock, ')
           ..write('lockAfter: $lockAfter, ')
           ..write('hideInAppSwitcher: $hideInAppSwitcher, ')
+          ..write('doseDisplay: $doseDisplay, ')
           ..write('remindShots: $remindShots, ')
           ..write('remindReorder: $remindReorder, ')
           ..write('remindUseBy: $remindUseBy, ')
@@ -519,6 +551,7 @@ class AppSettings extends DataClass implements Insertable<AppSettings> {
     appLock,
     lockAfter,
     hideInAppSwitcher,
+    doseDisplay,
     remindShots,
     remindReorder,
     remindUseBy,
@@ -539,6 +572,7 @@ class AppSettings extends DataClass implements Insertable<AppSettings> {
           other.appLock == this.appLock &&
           other.lockAfter == this.lockAfter &&
           other.hideInAppSwitcher == this.hideInAppSwitcher &&
+          other.doseDisplay == this.doseDisplay &&
           other.remindShots == this.remindShots &&
           other.remindReorder == this.remindReorder &&
           other.remindUseBy == this.remindUseBy &&
@@ -557,6 +591,7 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettings> {
   final Value<bool> appLock;
   final Value<LockAfter> lockAfter;
   final Value<bool> hideInAppSwitcher;
+  final Value<DoseDisplay> doseDisplay;
   final Value<bool> remindShots;
   final Value<bool> remindReorder;
   final Value<bool> remindUseBy;
@@ -573,6 +608,7 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettings> {
     this.appLock = const Value.absent(),
     this.lockAfter = const Value.absent(),
     this.hideInAppSwitcher = const Value.absent(),
+    this.doseDisplay = const Value.absent(),
     this.remindShots = const Value.absent(),
     this.remindReorder = const Value.absent(),
     this.remindUseBy = const Value.absent(),
@@ -590,6 +626,7 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettings> {
     this.appLock = const Value.absent(),
     this.lockAfter = const Value.absent(),
     this.hideInAppSwitcher = const Value.absent(),
+    this.doseDisplay = const Value.absent(),
     this.remindShots = const Value.absent(),
     this.remindReorder = const Value.absent(),
     this.remindUseBy = const Value.absent(),
@@ -608,6 +645,7 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettings> {
     Expression<bool>? appLock,
     Expression<String>? lockAfter,
     Expression<bool>? hideInAppSwitcher,
+    Expression<String>? doseDisplay,
     Expression<bool>? remindShots,
     Expression<bool>? remindReorder,
     Expression<bool>? remindUseBy,
@@ -625,6 +663,7 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettings> {
       if (appLock != null) 'app_lock': appLock,
       if (lockAfter != null) 'lock_after': lockAfter,
       if (hideInAppSwitcher != null) 'hide_in_app_switcher': hideInAppSwitcher,
+      if (doseDisplay != null) 'dose_display': doseDisplay,
       if (remindShots != null) 'remind_shots': remindShots,
       if (remindReorder != null) 'remind_reorder': remindReorder,
       if (remindUseBy != null) 'remind_use_by': remindUseBy,
@@ -644,6 +683,7 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettings> {
     Value<bool>? appLock,
     Value<LockAfter>? lockAfter,
     Value<bool>? hideInAppSwitcher,
+    Value<DoseDisplay>? doseDisplay,
     Value<bool>? remindShots,
     Value<bool>? remindReorder,
     Value<bool>? remindUseBy,
@@ -661,6 +701,7 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettings> {
       appLock: appLock ?? this.appLock,
       lockAfter: lockAfter ?? this.lockAfter,
       hideInAppSwitcher: hideInAppSwitcher ?? this.hideInAppSwitcher,
+      doseDisplay: doseDisplay ?? this.doseDisplay,
       remindShots: remindShots ?? this.remindShots,
       remindReorder: remindReorder ?? this.remindReorder,
       remindUseBy: remindUseBy ?? this.remindUseBy,
@@ -695,6 +736,9 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettings> {
     }
     if (hideInAppSwitcher.present) {
       map['hide_in_app_switcher'] = Variable<bool>(hideInAppSwitcher.value);
+    }
+    if (doseDisplay.present) {
+      map['dose_display'] = Variable<String>($AppSettingsTableTable.$converterdoseDisplay.toSql(doseDisplay.value));
     }
     if (remindShots.present) {
       map['remind_shots'] = Variable<bool>(remindShots.value);
@@ -733,6 +777,7 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettings> {
           ..write('appLock: $appLock, ')
           ..write('lockAfter: $lockAfter, ')
           ..write('hideInAppSwitcher: $hideInAppSwitcher, ')
+          ..write('doseDisplay: $doseDisplay, ')
           ..write('remindShots: $remindShots, ')
           ..write('remindReorder: $remindReorder, ')
           ..write('remindUseBy: $remindUseBy, ')
@@ -5481,6 +5526,7 @@ typedef $$AppSettingsTableTableCreateCompanionBuilder = AppSettingsTableCompanio
   Value<bool> appLock,
   Value<LockAfter> lockAfter,
   Value<bool> hideInAppSwitcher,
+  Value<DoseDisplay> doseDisplay,
   Value<bool> remindShots,
   Value<bool> remindReorder,
   Value<bool> remindUseBy,
@@ -5498,6 +5544,7 @@ typedef $$AppSettingsTableTableUpdateCompanionBuilder = AppSettingsTableCompanio
   Value<bool> appLock,
   Value<LockAfter> lockAfter,
   Value<bool> hideInAppSwitcher,
+  Value<DoseDisplay> doseDisplay,
   Value<bool> remindShots,
   Value<bool> remindReorder,
   Value<bool> remindUseBy,
@@ -5535,6 +5582,9 @@ class $$AppSettingsTableTableFilterComposer extends Composer<_$AloftDatabase, $A
 
   ColumnFilters<bool> get hideInAppSwitcher =>
       $composableBuilder(column: $table.hideInAppSwitcher, builder: (column) => ColumnFilters(column));
+
+  ColumnWithTypeConverterFilters<DoseDisplay, DoseDisplay, String> get doseDisplay =>
+      $composableBuilder(column: $table.doseDisplay, builder: (column) => ColumnWithTypeConverterFilters(column));
 
   ColumnFilters<bool> get remindShots =>
       $composableBuilder(column: $table.remindShots, builder: (column) => ColumnFilters(column));
@@ -5589,6 +5639,9 @@ class $$AppSettingsTableTableOrderingComposer extends Composer<_$AloftDatabase, 
   ColumnOrderings<bool> get hideInAppSwitcher =>
       $composableBuilder(column: $table.hideInAppSwitcher, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get doseDisplay =>
+      $composableBuilder(column: $table.doseDisplay, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<bool> get remindShots =>
       $composableBuilder(column: $table.remindShots, builder: (column) => ColumnOrderings(column));
 
@@ -5640,6 +5693,9 @@ class $$AppSettingsTableTableAnnotationComposer extends Composer<_$AloftDatabase
 
   GeneratedColumn<bool> get hideInAppSwitcher =>
       $composableBuilder(column: $table.hideInAppSwitcher, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<DoseDisplay, String> get doseDisplay =>
+      $composableBuilder(column: $table.doseDisplay, builder: (column) => column);
 
   GeneratedColumn<bool> get remindShots => $composableBuilder(column: $table.remindShots, builder: (column) => column);
 
@@ -5695,6 +5751,7 @@ class $$AppSettingsTableTableTableManager
                 Value<bool> appLock = const Value.absent(),
                 Value<LockAfter> lockAfter = const Value.absent(),
                 Value<bool> hideInAppSwitcher = const Value.absent(),
+                Value<DoseDisplay> doseDisplay = const Value.absent(),
                 Value<bool> remindShots = const Value.absent(),
                 Value<bool> remindReorder = const Value.absent(),
                 Value<bool> remindUseBy = const Value.absent(),
@@ -5711,6 +5768,7 @@ class $$AppSettingsTableTableTableManager
                 appLock: appLock,
                 lockAfter: lockAfter,
                 hideInAppSwitcher: hideInAppSwitcher,
+                doseDisplay: doseDisplay,
                 remindShots: remindShots,
                 remindReorder: remindReorder,
                 remindUseBy: remindUseBy,
@@ -5729,6 +5787,7 @@ class $$AppSettingsTableTableTableManager
                 Value<bool> appLock = const Value.absent(),
                 Value<LockAfter> lockAfter = const Value.absent(),
                 Value<bool> hideInAppSwitcher = const Value.absent(),
+                Value<DoseDisplay> doseDisplay = const Value.absent(),
                 Value<bool> remindShots = const Value.absent(),
                 Value<bool> remindReorder = const Value.absent(),
                 Value<bool> remindUseBy = const Value.absent(),
@@ -5745,6 +5804,7 @@ class $$AppSettingsTableTableTableManager
                 appLock: appLock,
                 lockAfter: lockAfter,
                 hideInAppSwitcher: hideInAppSwitcher,
+                doseDisplay: doseDisplay,
                 remindShots: remindShots,
                 remindReorder: remindReorder,
                 remindUseBy: remindUseBy,

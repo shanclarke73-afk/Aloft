@@ -303,6 +303,42 @@ extension MedicationStore on AloftDatabase {
     return rows.single;
   }
 
+  /// Strength of the medication's vial in use now, for offering it on an older vial that has
+  /// none saved. Null when there's no active vial or it has no strength either.
+  Future<double?> currentVialStrength(String medicationId) async {
+    final supply =
+        await (select(supplies)
+              ..where((s) => s.medicationId.equals(medicationId) & s.status.equalsValue(SupplyStatus.active))
+              ..orderBy([(s) => OrderingTerm.desc(s.createdAt)])
+              ..limit(1))
+            .getSingleOrNull();
+    return supply?.concentrationMgPerMl;
+  }
+
+  /// Saves the strength of a vial that was set up without one, and works out mL and mg again
+  /// for every shot logged from it, so they all show mg from now on.
+  Future<void> setVialStrength(String supplyId, double concentrationMgPerMl) {
+    return transaction(() async {
+      final rows = await (update(supplies)..where((s) => s.id.equals(supplyId))).writeReturning(
+        SuppliesCompanion(concentrationMgPerMl: Value(concentrationMgPerMl), updatedAt: Value(DateTime.now())),
+      );
+      final supply = rows.single;
+      final logged = await (select(doses)..where((d) => d.supplyId.equals(supplyId) & d.skipped.equals(false))).get();
+      for (final d in logged) {
+        if (d.unitEntered == DoseUnit.tablets) continue;
+        final frozen = _freeze(supply, d.amountEntered, d.unitEntered, false);
+        await (update(doses)..where((x) => x.id.equals(d.id))).write(
+          DosesCompanion(
+            volumeMl: Value(frozen.volumeMl),
+            drugMg: Value(frozen.drugMg),
+            additiveAmounts: Value(frozen.extras),
+            syringeType: Value(frozen.syringe),
+          ),
+        );
+      }
+    });
+  }
+
   Future<void> deleteDose(Dose dose) => (delete(doses)..where((d) => d.id.equals(dose.id))).go();
 
   /// Puts back a dose that was just deleted (Undo), exactly as it was.

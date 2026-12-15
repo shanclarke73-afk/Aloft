@@ -8,6 +8,7 @@ import 'package:aloft/dose/injection_sites.dart';
 import 'package:aloft/features/log/log_dose_screen.dart';
 import 'package:aloft/security/app_lock.dart';
 import 'package:aloft/settings/settings.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -132,6 +133,83 @@ void main() {
     pick(DoseUnit.mg);
     await tester.pump();
     expect(amount(), '');
+    await tester.runAsync(db.close);
+  });
+
+  testWidgets('Editing a shot from an older vial with no strength lets its strength be added, then shows mg', (
+    tester,
+  ) async {
+    await open(tester);
+    late HistoryEntry entry;
+    await tester.runAsync(() async {
+      await db.addMedication(
+        const NewMedication(
+          name: 'Tirzepatide',
+          activeIngredient: 'tirzepatide',
+          isGlp1: true,
+          form: MedicationForm.compoundedVial,
+          scheduleType: ScheduleType.weekly,
+          volumeMl: 2,
+        ),
+      );
+      final d = (await db.watchMedications().first).single;
+      await db.logDose(
+        medication: d.medication,
+        supply: d.supply!,
+        amount: 66,
+        unit: DoseUnit.units,
+        takenAt: DateTime(2026, 12, 6, 18, 6),
+      );
+      await db.startNewSupply(d.medication, const SuppliesCompanion(concentrationMgPerMl: Value(10)));
+      entry = (await db.watchHistory().first).single;
+    });
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: overrides(),
+        child: MaterialApp(
+          home: Builder(
+            builder: (context) => TextButton(onPressed: () => openEditDose(context, entry), child: const Text('open')),
+          ),
+        ),
+      ),
+    );
+    await tester.runAsync(() async {
+      await tester.tap(find.text('open'));
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+    });
+    await tester.pumpAndSettle();
+    String amount() => tester
+        .widget<TextField>(find.descendant(of: find.byKey(const Key('amount')), matching: find.byType(TextField)))
+        .controller!
+        .text;
+    SegmentedButton<DoseUnit> units() =>
+        tester.widget<SegmentedButton<DoseUnit>>(find.byType(SegmentedButton<DoseUnit>));
+
+    expect(amount(), '66');
+    // mg waits for the strength instead of emptying the box.
+    expect(units().segments.last.enabled, isFalse);
+    expect(find.textContaining('My medications'), findsNothing);
+
+    await tester.tap(find.text('Same as your current vial (10 mg/mL)'));
+    await tester.pump();
+    expect(find.text('= 0.66 mL = 6.6 mg tirzepatide'), findsOneWidget);
+    expect(units().segments.last.enabled, isTrue);
+    units().onSelectionChanged!({DoseUnit.mg});
+    await tester.pump();
+    expect(amount(), '6.6');
+
+    await tester.scrollUntilVisible(find.byKey(const Key('save')), 200, scrollable: find.byType(Scrollable).first);
+    await tester.runAsync(() async {
+      await tester.tap(find.byKey(const Key('save')));
+      for (var i = 0; i < 100 && (await db.watchHistory().first).single.dose.unitEntered != DoseUnit.mg; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+      }
+    });
+    late HistoryEntry saved;
+    await tester.runAsync(() async => saved = (await db.watchHistory().first).single);
+    expect(saved.supply.concentrationMgPerMl, 10);
+    expect((saved.dose.unitEntered, saved.dose.drugMg), (DoseUnit.mg, 6.6));
+    expect(saved.dose.volumeMl, closeTo(0.66, 1e-9));
     await tester.runAsync(db.close);
   });
 

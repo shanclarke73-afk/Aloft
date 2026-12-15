@@ -48,6 +48,27 @@ void main() {
   });
 
   group('showing amounts', () {
+    test('History shows syringe shots as units = mg, whichever unit was typed', () {
+      String show(double amount, DoseUnit unit, double? mg, double? ml, bool syringe) =>
+          historyDoseAmount(amount: amount, unit: unit, drugMg: mg, volumeMl: ml, syringe: syringe);
+      expect(show(70, DoseUnit.units, 7, 0.7, true), '70 units = 7 mg');
+      expect(show(6.38, DoseUnit.mg, 6.38, 0.638, true), '63.8 units = 6.38 mg');
+      expect(show(0.64, DoseUnit.ml, 6.4, 0.64, true), '64 units = 6.4 mg');
+      // A vial with no strength saved, and a pen: what was typed.
+      expect(show(66, DoseUnit.units, null, null, false), '66 units');
+      expect(show(5, DoseUnit.mg, 5, null, false), '5 mg');
+      expect(show(2, DoseUnit.tablets, 10, null, false), '2 tablets = 10 mg');
+    });
+
+    test('History can show only units or only mg, falling back to what was typed', () {
+      String show(double amount, DoseUnit unit, double? mg, double? ml, bool syringe, DoseDisplay display) =>
+          historyDoseAmount(amount: amount, unit: unit, drugMg: mg, volumeMl: ml, syringe: syringe, display: display);
+      expect(show(6.38, DoseUnit.mg, 6.38, 0.638, true, DoseDisplay.units), '63.8 units');
+      expect(show(70, DoseUnit.units, 7, 0.7, true, DoseDisplay.mg), '7 mg');
+      expect(show(66, DoseUnit.units, null, null, false, DoseDisplay.mg), '66 units');
+      expect(show(5, DoseUnit.mg, 5, null, false, DoseDisplay.units), '5 mg');
+    });
+
     test('mg to 2 decimals, mL to 3, units to 1, with no trailing zeros', () {
       expect(formatDoseAmount(2.5, DoseUnit.mg), '2.5');
       expect(formatDoseAmount(6.2899999, DoseUnit.mg), '6.29');

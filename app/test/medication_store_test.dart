@@ -332,4 +332,47 @@ void main() {
     final d = await only();
     expect((d.supply!.lostMl, d.remainingMl), (0, 2));
   });
+
+  test('adding a strength to an older vial fills in mL and mg for every shot from it', () async {
+    await db.addMedication(
+      const NewMedication(
+        name: 'Tirzepatide',
+        activeIngredient: 'tirzepatide',
+        isGlp1: true,
+        form: MedicationForm.compoundedVial,
+        scheduleType: ScheduleType.weekly,
+        volumeMl: 2,
+      ),
+    );
+    var d = await only();
+    final old = d.supply!;
+    final inUnits = await db.logDose(
+      medication: d.medication,
+      supply: old,
+      amount: 64,
+      unit: DoseUnit.units,
+      takenAt: DateTime(2026, 11, 29, 22, 58),
+    );
+    final inMg = await db.logDose(
+      medication: d.medication,
+      supply: old,
+      amount: 6.38,
+      unit: DoseUnit.mg,
+      takenAt: DateTime(2026, 11, 22, 15, 57),
+    );
+    expect((inUnits.drugMg, inMg.volumeMl), (null, null));
+    await db.startNewSupply(d.medication, const SuppliesCompanion(concentrationMgPerMl: Value(10), volumeMl: Value(2)));
+    expect(await db.currentVialStrength(d.medication.id), 10);
+
+    await db.setVialStrength(old.id, 10);
+    final byId = {for (final e in await db.watchHistory().first) e.dose.id: e};
+    expect(byId[inUnits.id]!.supply.concentrationMgPerMl, 10);
+    expect(byId[inUnits.id]!.dose.volumeMl, 0.64);
+    expect(byId[inUnits.id]!.dose.drugMg, closeTo(6.4, 1e-9));
+    expect(byId[inMg.id]!.dose.volumeMl, closeTo(0.638, 1e-9));
+    expect(byId[inMg.id]!.dose.drugMg, 6.38);
+    expect(byId[inMg.id]!.dose.syringeType, 'U-100');
+    // The typed amounts stay as they were typed.
+    expect((byId[inUnits.id]!.dose.amountEntered, byId[inMg.id]!.dose.unitEntered), (64, DoseUnit.mg));
+  });
 }
