@@ -1,9 +1,11 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/database.dart';
+import '../../dose/dose_math.dart';
 import '../../data/label_photo_store.dart';
 import '../../photos/photo_picker.dart';
 import '../../scan/label_parser.dart';
@@ -11,12 +13,15 @@ import '../../scan/label_reader.dart';
 import '../../settings/settings.dart';
 import '../../theme/aloft_theme.dart';
 import '../../util/device.dart';
+import '../../widgets/form_widgets.dart';
 import '../../widgets/system_bar_spacer.dart';
 import '../progress/photo_image.dart';
 
 /// Label photos just taken, and what was read from them. The photos are temporary copies that
 /// belong to Aloft until they're saved with the vial.
-typedef ScannedLabel = ({List<File> photos, LabelScan scan});
+/// [used] is false when the person looked at what was read and chose not to use it; [scan] is
+/// then empty.
+typedef ScannedLabel = ({List<File> photos, LabelScan scan, List<String> texts, bool used});
 
 /// Asks "camera or library", reads the label in the photos on the phone, and returns both.
 /// Null if the person backed out. Shows its own message when the photos can't be used.
@@ -100,21 +105,142 @@ Future<ScannedLabel?> scanVialLabel(BuildContext context, WidgetRef ref) async {
     ),
   );
   LabelScan scan;
+  var texts = const <String>[];
   try {
-    scan = await scanLabels(ref.read(labelReaderProvider), photos);
+    final reading = await readLabels(ref.read(labelReaderProvider), photos);
+    scan = reading.scan;
+    texts = reading.texts;
   } on LabelUnreadable {
     scan = const LabelScan();
   } finally {
     navigator.pop();
   }
-  if (scan.isEmpty) {
-    messenger.showSnackBar(
-      const SnackBar(
-        content: Text("Aloft couldn't read this label. The photo is kept with the vial; please type the details in."),
+  if (!context.mounted) return (photos: photos, scan: const LabelScan(), texts: texts, used: false);
+  // The person sees what was read before anything is filled in.
+  final used =
+      await showDialog<bool>(
+        context: context,
+        builder: (_) => ScanReviewDialog(scan: scan, texts: texts),
+      ) ??
+      false;
+  return (photos: photos, scan: used ? scan : const LabelScan(), texts: texts, used: used);
+}
+
+/// "Here's what Aloft read": each detail found, and the text the phone read, with Fill in and
+/// Don't use. With nothing found it says so and only offers OK.
+class ScanReviewDialog extends StatefulWidget {
+  const ScanReviewDialog({super.key, required this.scan, required this.texts});
+  final LabelScan scan;
+  final List<String> texts;
+
+  @override
+  State<ScanReviewDialog> createState() => _ScanReviewDialogState();
+}
+
+class _ScanReviewDialogState extends State<ScanReviewDialog> {
+  bool _showText = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = scanRows(widget.scan, MaterialLocalizations.of(context));
+    final text = widget.texts.join('\n\n———\n\n');
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    return AlertDialog(
+      title: Text(rows.isEmpty ? 'No vial details found' : 'Here’s what Aloft read'),
+      content: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (rows.isEmpty)
+              Text(
+                widget.texts.isEmpty
+                    ? "Aloft couldn't find any text in this photo. Try again in good light with the label "
+                          'filling the frame, or type the details in.'
+                    : "Aloft read some text but couldn't find the vial details in it. Try a closer photo, or "
+                          'type the details in.',
+              )
+            else ...[
+              for (final (label, value) in rows)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(label, style: TextStyle(fontSize: 13, color: muted)),
+                      Text(value, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    ],
+                  ),
+                ),
+              Text(
+                'Only empty fields are filled in. Check each one against your label before saving.',
+                style: TextStyle(fontSize: 13, color: muted),
+              ),
+            ],
+            if (widget.texts.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              TextButton.icon(
+                key: const Key('scan-text'),
+                style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                icon: Icon(_showText ? Icons.expand_less : Icons.text_snippet_outlined),
+                label: Text(_showText ? 'Hide the text Aloft read' : 'See the text Aloft read'),
+                onPressed: () => setState(() => _showText = !_showText),
+              ),
+              if (_showText) ...[
+                SelectableText(text, style: const TextStyle(fontSize: 13)),
+                TextButton.icon(
+                  style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                  icon: const Icon(Icons.copy, size: 18),
+                  label: const Text('Copy text'),
+                  onPressed: () {
+                    Clipboard.setData(ClipboardData(text: text));
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Copied')));
+                  },
+                ),
+              ],
+            ],
+          ],
+        ),
       ),
+      actions: rows.isEmpty
+          ? [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('OK'))]
+          : [
+              TextButton(
+                key: const Key('scan-dont-use'),
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text("Don't use"),
+              ),
+              FilledButton(
+                key: const Key('scan-fill'),
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Fill in'),
+              ),
+            ],
     );
   }
-  return (photos: photos, scan: scan);
+}
+
+/// Each detail found, as (label, value) in plain words: ("Strength", "5 mg per 0.5 mL").
+List<(String, String)> scanRows(LabelScan scan, MaterialLocalizations dates) {
+  String n(double v) => formatNumber(v, 3);
+  String drugName(String ingredient) => switch (ingredient) {
+    'nad' => 'NAD+',
+    'b12' => 'B12',
+    'b6' => 'B6',
+    'lcarnitine' => 'L-carnitine',
+    _ => '${ingredient[0].toUpperCase()}${ingredient.substring(1)}',
+  };
+  return [
+    if (scan.drug case final drug?) ('Medication', drugName(drug)),
+    if (scan.strengthMg case final mg?)
+      ('Strength', (scan.strengthPerMl ?? 1) == 1 ? '${n(mg)} mg/mL' : '${n(mg)} mg per ${n(scan.strengthPerMl!)} mL'),
+    if (scan.volumeMl case final ml?) ('Vial size', '${n(ml)} mL'),
+    for (final a in scan.additives) ('Also in the vial', '${a.name} ${formatNumber(a.amountPerMl, 4)} ${a.unit}/mL'),
+    if ((scan.doseAmount, scan.doseUnit) case (final amount?, final unit?)) ('Dose', describeAmount(amount, unit)),
+    if (scan.pharmacy case final pharmacy?) ('Pharmacy', pharmacy),
+    if (scan.lot case final lot?) ('Lot', lot),
+    if (scan.useBy case final date?) ('Use by', dates.formatMediumDate(date)),
+  ];
 }
 
 /// "Filled in from your label: strength, vial size and lot. Check each one against your
@@ -125,6 +251,45 @@ String? filledInLine(List<String> filled) {
       ? filled.single
       : '${filled.sublist(0, filled.length - 1).join(', ')} and ${filled.last}';
   return 'Filled in from your label: $list. Check each one against your label before saving.';
+}
+
+/// What the last scans did, shown under the label photos: what was filled in, or why nothing
+/// was, with a way to see the text the phone read.
+class ScanResult {
+  ScanResult();
+  final List<String> filled = [];
+  final List<String> found = [];
+  bool scanned = false;
+
+  void add(ScannedLabel scanned, List<String> filledNow) {
+    this.scanned = true;
+    filled.addAll(filledNow.where((f) => !filled.contains(f)));
+    found.addAll(scanned.scan.foundNames.where((f) => !found.contains(f)));
+  }
+}
+
+class ScanResultBox extends StatelessWidget {
+  const ScanResultBox(this.result, {super.key});
+  final ScanResult result;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!result.scanned) return const SizedBox.shrink();
+    final String line;
+    if (filledInLine(result.filled) case final filled?) {
+      line = filled;
+    } else if (result.found.isNotEmpty) {
+      line =
+          'Aloft read the ${_list(result.found)} from your label, but those were already filled in, so nothing '
+          'changed. Check them against your label.';
+    } else {
+      line = 'Nothing was filled in from this photo. It is kept with the vial; please type the details in.';
+    }
+    return Padding(padding: const EdgeInsets.only(top: 12), child: InfoBox(line, warning: true));
+  }
+
+  static String _list(List<String> items) =>
+      items.length == 1 ? items.single : '${items.sublist(0, items.length - 1).join(', ')} and ${items.last}';
 }
 
 /// Removes temporary photo copies that weren't saved. The person's own library is never touched.

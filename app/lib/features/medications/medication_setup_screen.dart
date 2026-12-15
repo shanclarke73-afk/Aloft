@@ -112,7 +112,7 @@ class _MedicationSetupScreenState extends ConsumerState<MedicationSetupScreen> {
 
   /// Label photos taken here, saved with the vial; and what reading them filled in.
   final _labelPhotos = <File>[];
-  List<String> _filled = const [];
+  final _scanResult = ScanResult();
 
   bool get _isVial => widget.form == MedicationForm.compoundedVial;
   bool get _isPill => widget.form == MedicationForm.oral;
@@ -215,7 +215,7 @@ class _MedicationSetupScreenState extends ConsumerState<MedicationSetupScreen> {
     if (scanned == null || !mounted) return;
     setState(() {
       _labelPhotos.addAll(scanned.photos);
-      _filled = {..._filled, ..._apply(scanned.scan)}.toList();
+      _scanResult.add(scanned, _apply(scanned.scan));
     });
   }
 
@@ -301,7 +301,7 @@ class _MedicationSetupScreenState extends ConsumerState<MedicationSetupScreen> {
             discardScanPhotos([photo]);
           },
         ),
-        if (filledInLine(_filled) case final line?) ...[const SizedBox(height: 12), InfoBox(line, warning: true)],
+        ScanResultBox(_scanResult),
       ],
     );
   }

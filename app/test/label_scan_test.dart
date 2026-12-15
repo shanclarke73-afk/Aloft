@@ -84,6 +84,18 @@ void main() {
     });
     await tester.pumpAndSettle();
 
+    // What was read is shown first, and nothing is filled in until the person says so.
+    expect(find.text('Here’s what Aloft read'), findsOneWidget);
+    expect(find.text('5 mg per 0.5 mL'), findsOneWidget);
+    expect(find.text('Sample RX Pharmacy'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('scan-text')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('scan-text')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Lot: 12345678', findRichText: true), findsOneWidget);
+    await tester.tap(find.byKey(const Key('scan-fill')));
+    await tester.pumpAndSettle();
+
     expect(
       find.text(
         'Filled in from your label: medication, strength, vial size, other ingredients, dose, pharmacy, lot '
@@ -113,6 +125,43 @@ void main() {
     expect((saved.usualDose!.prescribedDose, saved.usualDose!.unit), (50, DoseUnit.units));
     expect(photos, hasLength(1));
     expect(labelPhotoFile(folder, photos.single).readAsBytesSync(), [1, 2, 3]);
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(db.close);
+  });
+
+  testWidgets("choosing Don't use fills in nothing but keeps the photo", (tester) async {
+    final dir = Directory.systemTemp.createTempSync('aloft_scan');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final shot = File('${dir.path}/shot.jpg')..writeAsBytesSync([1, 2, 3]);
+    late AloftDatabase db;
+    await tester.runAsync(() async {
+      db = openEncryptedDatabase(File('${dir.path}/aloft.db'), generateDatabaseKey());
+      await db.loadSettings(countryCode: 'US');
+    });
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          photoPickerProvider.overrideWithValue(FakePicker(camera: PickedPhoto(shot))),
+          photoFolderProvider.overrideWithValue(Directory('${dir.path}/photos')),
+          labelReaderProvider.overrideWithValue(FakeReader([_label])),
+        ],
+        child: const MaterialApp(home: MedicationSetupScreen(form: MedicationForm.compoundedVial)),
+      ),
+    );
+    await tester.tap(find.byKey(const Key('scan-label')));
+    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      await tester.tap(find.byKey(const Key('scan-camera')));
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    });
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('scan-dont-use')));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Nothing was filled in from this photo'), findsOneWidget);
+    expect(find.text('= 10 mg per mL'), findsNothing);
+    expect(find.byKey(const Key('scan-more')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.runAsync(db.close);
   });

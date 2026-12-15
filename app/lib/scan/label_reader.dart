@@ -39,8 +39,17 @@ class DeviceLabelReader implements LabelReader {
 /// Reads every photo and puts what was found together. For each photo, the way up that finds
 /// the most is used; across photos, the first value found for each field wins, since a label
 /// that wraps around a vial is usually photographed from the front first.
-Future<LabelScan> scanLabels(LabelReader reader, List<File> photos, {DateTime? now}) async {
+Future<LabelScan> scanLabels(LabelReader reader, List<File> photos, {DateTime? now}) async =>
+    (await readLabels(reader, photos, now: now)).scan;
+
+/// What was read from label photos: the details found, and the text each photo gave (the way
+/// up that was used), so the person can see what the phone actually read.
+typedef LabelReading = ({LabelScan scan, List<String> texts});
+
+/// [scanLabels], also returning the text read from each photo.
+Future<LabelReading> readLabels(LabelReader reader, List<File> photos, {DateTime? now}) async {
   final scans = <LabelScan>[];
+  final kept = <String>[];
   var readAny = false;
   for (final photo in photos) {
     List<String> texts;
@@ -51,14 +60,22 @@ Future<LabelScan> scanLabels(LabelReader reader, List<File> photos, {DateTime? n
       continue;
     }
     LabelScan? best;
+    String? bestText;
     for (final text in texts) {
       final scan = parseLabel(text, now: now);
-      if (best == null || scan.foundNames.length > best.foundNames.length) best = scan;
+      // On a tie, the reading with more text is the one the right way up.
+      final more = best == null || scan.foundNames.length > best.foundNames.length;
+      final tie = best != null && scan.foundNames.length == best.foundNames.length;
+      if (more || (tie && text.trim().length > bestText!.trim().length)) {
+        best = scan;
+        bestText = text;
+      }
     }
     if (best != null) scans.add(best);
+    if (bestText != null && bestText.trim().isNotEmpty) kept.add(bestText.trim());
   }
   if (!readAny && photos.isNotEmpty) throw const LabelUnreadable();
-  return mergeScans(scans);
+  return (scan: mergeScans(scans), texts: kept);
 }
 
 LabelScan mergeScans(List<LabelScan> scans) {

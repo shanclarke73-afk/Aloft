@@ -316,7 +316,7 @@ class _MedicationCard extends ConsumerWidget {
   Future<void> _startNew(BuildContext context, WidgetRef ref, AloftDatabase db) async {
     final old = detail.supply;
     final labelPhotos = <File>[];
-    var filled = <String>[];
+    final scanResult = ScanResult();
     final isPill = detail.medication.form == MedicationForm.oral;
     final strength = TextEditingController(
       text: switch (isPill ? old?.pillStrengthMg : old?.concentrationMgPerMl) {
@@ -361,7 +361,7 @@ class _MedicationCard extends ConsumerWidget {
       }
       setState(() {
         labelPhotos.addAll(scanned.photos);
-        filled = {...filled, ...now}.toList();
+        scanResult.add(scanned, now);
       });
     }
 
@@ -410,7 +410,7 @@ class _MedicationCard extends ConsumerWidget {
                 discardScanPhotos([photo]);
               },
             ),
-            if (filledInLine(filled) case final line?) ...[const SizedBox(height: 12), InfoBox(line, warning: true)],
+            ScanResultBox(scanResult),
           ],
           FieldLabel(isPill ? 'Strength per pill' : 'Strength, as printed on your label'),
           if (isPill)
