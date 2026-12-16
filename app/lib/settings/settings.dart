@@ -5,6 +5,7 @@ import '../data/body_store.dart';
 import '../data/database.dart';
 import '../data/medication_store.dart';
 import '../data/photo_store.dart';
+import '../dose/dose_math.dart';
 import '../import/shotsy_import.dart';
 
 /// Both are set in main() once the encrypted database is open.
@@ -41,6 +42,7 @@ class SettingsController extends Notifier<AppSettings> {
       _save(AppSettingsTableCompanion(backupReminderSnoozedUntil: Value(until)));
   Future<void> setWeightUnit(WeightUnit unit) => _save(AppSettingsTableCompanion(weightUnit: Value(unit)));
   Future<void> setLengthUnit(LengthUnit unit) => _save(AppSettingsTableCompanion(lengthUnit: Value(unit)));
+  Future<void> setDoseDisplay(DoseDisplay value) => _save(AppSettingsTableCompanion(doseDisplay: Value(value)));
   Future<void> setAppearance(Appearance value) => _save(AppSettingsTableCompanion(appearance: Value(value)));
   Future<void> setAppLock(bool on) => _save(AppSettingsTableCompanion(appLock: Value(on)));
   Future<void> setLockAfter(LockAfter value) => _save(AppSettingsTableCompanion(lockAfter: Value(value)));

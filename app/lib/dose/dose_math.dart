@@ -122,6 +122,33 @@ String doseUnitLabel(DoseUnit unit, {double amount = 2}) => switch (unit) {
 String describeAmount(double value, DoseUnit unit) =>
     '${formatDoseAmount(value, unit)} ${doseUnitLabel(unit, amount: value)}';
 
+/// How shots read in History (a setting under More).
+enum DoseDisplay { both, units, mg }
+
+/// A logged dose as History shows it, the same way from shot to shot whichever unit was typed.
+/// Syringe shots from a vial with a known strength read "64 units = 6.4 mg", or only units
+/// or only mg if that's the setting. Without the strength, the typed amount, with mg when known.
+String historyDoseAmount({
+  required double amount,
+  required DoseUnit unit,
+  required double? drugMg,
+  required double? volumeMl,
+  required bool syringe,
+  DoseDisplay display = DoseDisplay.both,
+}) {
+  final units = syringe && unit != DoseUnit.tablets && volumeMl != null
+      ? describeAmount(volumeMl * unitsPerMl, DoseUnit.units)
+      : null;
+  final mg = drugMg == null ? null : describeAmount(drugMg, DoseUnit.mg);
+  final typed = describeAmount(amount, unit);
+  return switch (display) {
+    DoseDisplay.units => units ?? typed,
+    DoseDisplay.mg => mg ?? typed,
+    DoseDisplay.both when units != null && mg != null => '$units = $mg',
+    DoseDisplay.both => mg == null || unit == DoseUnit.mg ? typed : '$typed = $mg',
+  };
+}
+
 /// "25 units = 0.25 mL = 2.5 mg tirzepatide", starting with the unit that was typed.
 String conversionLine(VialDose dose, DoseUnit entered, String drugName) {
   final order = switch (entered) {

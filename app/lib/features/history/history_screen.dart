@@ -29,6 +29,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final unit = ref.watch(settingsProvider.select((s) => s.weightUnit));
+    final doseDisplay = ref.watch(settingsProvider.select((s) => s.doseDisplay));
     final doses = ref.watch(historyProvider).value ?? const <HistoryEntry>[];
     final weights = ref.watch(weightsProvider).value ?? const <Weight>[];
     final effects = ref.watch(sideEffectsProvider).value ?? const <SideEffect>[];
@@ -41,7 +42,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
 
     final items = <(DateTime, Widget)>[
       if (_filter == _Filter.all || _filter == _Filter.shots)
-        for (final entry in doses) (entry.dose.takenAt, _DoseRow(entry: entry)),
+        for (final entry in doses) (entry.dose.takenAt, _DoseRow(entry: entry, display: doseDisplay)),
       if (_filter == _Filter.all || _filter == _Filter.weight)
         for (final w in weights) (w.measuredAt, _WeightRow(weight: w, unit: unit)),
       if (_filter == _Filter.all || _filter == _Filter.effects)
@@ -179,8 +180,9 @@ class _EffectRow extends ConsumerWidget {
 }
 
 class _DoseRow extends StatelessWidget {
-  const _DoseRow({required this.entry});
+  const _DoseRow({required this.entry, required this.display});
   final HistoryEntry entry;
+  final DoseDisplay display;
 
   @override
   Widget build(BuildContext context) {
@@ -190,11 +192,8 @@ class _DoseRow extends StatelessWidget {
     if (dose.skipped) {
       title = 'Skipped';
     } else {
-      final typed = describeAmount(dose.amountEntered, dose.unitEntered);
-      final mg = dose.drugMg == null || dose.unitEntered == DoseUnit.mg
-          ? ''
-          : ' = ${describeAmount(dose.drugMg!, DoseUnit.mg)}';
-      title = '${pill ? 'Dose' : 'Shot'} · $typed$mg';
+      title =
+          '${pill ? 'Dose' : 'Shot'} · ${historyDoseAmount(amount: dose.amountEntered, unit: dose.unitEntered, drugMg: dose.drugMg, volumeMl: dose.volumeMl, syringe: dose.syringeType != null, display: display)}';
     }
     return Card(
       clipBehavior: Clip.antiAlias,

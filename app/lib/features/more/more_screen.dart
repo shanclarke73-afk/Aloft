@@ -8,6 +8,7 @@ import '../body/goal_screen.dart';
 
 import '../../backup/backup_file.dart';
 import '../../data/database.dart';
+import '../../dose/dose_math.dart';
 import '../../import/shotsy_import_screen.dart';
 import '../../security/app_lock.dart';
 import '../../photos/photo_picker.dart';
@@ -183,6 +184,12 @@ class MoreScreen extends ConsumerWidget {
                 value: settings.weightUnit,
                 labels: const {WeightUnit.lb: 'lb', WeightUnit.kg: 'kg'},
                 onChanged: controller.setWeightUnit,
+              ),
+              _ChoiceRow<DoseDisplay>(
+                title: 'Show shots in',
+                value: settings.doseDisplay,
+                labels: const {DoseDisplay.both: 'Units and mg', DoseDisplay.units: 'Units', DoseDisplay.mg: 'mg'},
+                onChanged: controller.setDoseDisplay,
               ),
               _ChoiceRow<LengthUnit>(
                 title: 'Measurements',

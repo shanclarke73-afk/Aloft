@@ -31,6 +31,9 @@ class AppSettingsTable extends Table {
   TextColumn get lockAfter => textEnum<LockAfter>().withDefault(const Constant('immediately'))();
   BoolColumn get hideInAppSwitcher => boolean().withDefault(const Constant(true))();
 
+  /// How shots read in History: units and mg together, or just one of them.
+  TextColumn get doseDisplay => textEnum<DoseDisplay>().withDefault(const Constant('both'))();
+
   // Reminders (SPEC 6.10). Each kind has its own switch.
   BoolColumn get remindShots => boolean().withDefault(const Constant(true))();
   BoolColumn get remindReorder => boolean().withDefault(const Constant(true))();
@@ -286,7 +289,7 @@ class AloftDatabase extends _$AloftDatabase {
   AloftDatabase(super.executor);
 
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -333,6 +336,12 @@ class AloftDatabase extends _$AloftDatabase {
         }
       }
       if (from < 10) await m.createTable(labelPhotos);
+      if (from < 11) {
+        final columns = await customSelect('PRAGMA table_info(app_settings)').get();
+        if (!columns.any((c) => c.read<String>('name') == 'dose_display')) {
+          await m.addColumn(appSettingsTable, appSettingsTable.doseDisplay);
+        }
+      }
     },
     beforeOpen: (details) => customStatement('PRAGMA foreign_keys = ON'),
   );

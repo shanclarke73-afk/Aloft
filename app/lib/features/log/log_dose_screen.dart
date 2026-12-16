@@ -25,8 +25,16 @@ Future<void> openLogDose(BuildContext context, MedicationDetail detail, {DateTim
 }
 
 /// Opens a logged dose to change or delete it.
-Future<void> openEditDose(BuildContext context, HistoryEntry entry) {
-  return Navigator.of(context).push(
+Future<void> openEditDose(BuildContext context, HistoryEntry entry) async {
+  // A shot from an older vial with no strength saved can borrow today's vial strength in one tap.
+  final current = entry.supply.concentrationMgPerMl == null
+      ? await ProviderScope.containerOf(
+          context,
+          listen: false,
+        ).read(databaseProvider).currentVialStrength(entry.medication.id)
+      : null;
+  if (!context.mounted) return;
+  await Navigator.of(context).push(
     MaterialPageRoute<void>(
       fullscreenDialog: true,
       builder: (_) => LogDoseScreen(
@@ -41,6 +49,7 @@ Future<void> openEditDose(BuildContext context, HistoryEntry entry) {
         ),
         siteHistory: const [],
         editing: entry.dose,
+        currentVialStrength: current,
       ),
     ),
   );
@@ -49,7 +58,14 @@ Future<void> openEditDose(BuildContext context, HistoryEntry entry) {
 /// Log a shot or a pill (SPEC 6.4, mockups/LogShot and LogPill), or edit one already logged
 /// (mockups/EditEntry).
 class LogDoseScreen extends ConsumerStatefulWidget {
-  const LogDoseScreen({super.key, required this.detail, required this.siteHistory, this.initialWhen, this.editing});
+  const LogDoseScreen({
+    super.key,
+    required this.detail,
+    required this.siteHistory,
+    this.initialWhen,
+    this.editing,
+    this.currentVialStrength,
+  });
   final MedicationDetail detail;
   final DateTime? initialWhen;
 
@@ -59,6 +75,9 @@ class LogDoseScreen extends ConsumerStatefulWidget {
   /// Sites logged across every medication, newest first.
   final List<({InjectionSite site, DateTime takenAt})> siteHistory;
 
+  /// When editing a shot from a vial with no strength saved: the strength of the vial in use now.
+  final double? currentVialStrength;
+
   @override
   ConsumerState<LogDoseScreen> createState() => _LogDoseScreenState();
 }
@@ -66,6 +85,7 @@ class LogDoseScreen extends ConsumerStatefulWidget {
 class _LogDoseScreenState extends ConsumerState<LogDoseScreen> {
   final _amount = TextEditingController();
   final _note = TextEditingController();
+  final _vialStrength = TextEditingController();
   late DoseUnit _unit;
   double _tablets = 1;
   late InjectionSite _site;
@@ -80,7 +100,18 @@ class _LogDoseScreenState extends ConsumerState<LogDoseScreen> {
   Supply get _supply => _d.supply!;
   Dose? get _editing => widget.editing;
   bool get _isPill => _med.form == MedicationForm.oral;
-  double? get _strength => _supply.concentrationMgPerMl;
+
+  /// Editing a shot from a compounded vial that was set up without a strength. Its strength
+  /// can be added here, and saving keeps it on that vial for every shot from it.
+  bool get _needsStrength =>
+      _editing != null && _supply.concentrationMgPerMl == null && _med.form == MedicationForm.compoundedVial;
+
+  double? get _typedStrength {
+    final value = parseAmount(_vialStrength.text);
+    return value != null && value > 0 ? value : null;
+  }
+
+  double? get _strength => _supply.concentrationMgPerMl ?? (_needsStrength ? _typedStrength : null);
 
   @override
   void initState() {
@@ -117,6 +148,7 @@ class _LogDoseScreenState extends ConsumerState<LogDoseScreen> {
   void dispose() {
     _amount.dispose();
     _note.dispose();
+    _vialStrength.dispose();
     super.dispose();
   }
 
@@ -192,17 +224,18 @@ class _LogDoseScreenState extends ConsumerState<LogDoseScreen> {
     setState(() => _saving = true);
     final editing = _editing;
     if (editing != null) {
-      await ref
-          .read(databaseProvider)
-          .updateDose(
-            editing,
-            amount: value!,
-            unit: _unit,
-            takenAt: _when,
-            site: _isPill ? null : _site,
-            pain: _pain,
-            notes: _note.text,
-          );
+      final db = ref.read(databaseProvider);
+      final strength = _needsStrength ? _typedStrength : null;
+      if (strength != null) await db.setVialStrength(_supply.id, strength);
+      await db.updateDose(
+        editing,
+        amount: value!,
+        unit: _unit,
+        takenAt: _when,
+        site: _isPill ? null : _site,
+        pain: _pain,
+        notes: _note.text,
+      );
       if (mounted) Navigator.pop(context);
       return;
     }
@@ -275,10 +308,15 @@ class _LogDoseScreenState extends ConsumerState<LogDoseScreen> {
             ] else ...[
               SegmentedButton<DoseUnit>(
                 showSelectedIcon: false,
-                segments: const [
-                  ButtonSegment(value: DoseUnit.units, label: Text('Units')),
-                  ButtonSegment(value: DoseUnit.ml, label: Text('mL')),
-                  ButtonSegment(value: DoseUnit.mg, label: Text('mg')),
+                segments: [
+                  const ButtonSegment(value: DoseUnit.units, label: Text('Units')),
+                  const ButtonSegment(value: DoseUnit.ml, label: Text('mL')),
+                  // On a past shot, mg waits for the vial's strength rather than emptying the box.
+                  ButtonSegment(
+                    value: DoseUnit.mg,
+                    label: const Text('mg'),
+                    enabled: !_needsStrength || _strength != null || _unit == DoseUnit.mg,
+                  ),
                 ],
                 selected: {_unit},
                 onSelectionChanged: (s) => setState(() {
@@ -296,7 +334,30 @@ class _LogDoseScreenState extends ConsumerState<LogDoseScreen> {
                 large: true,
                 onChanged: (_) => setState(() {}),
               ),
-              if (_strength == null && _med.form == MedicationForm.compoundedVial) ...[
+              if (_needsStrength) ...[
+                const FieldLabel('This vial\'s strength'),
+                NumberField(
+                  key: const Key('vialStrength'),
+                  controller: _vialStrength,
+                  suffix: 'mg/mL',
+                  hint: 'e.g. 10',
+                  onChanged: (_) => setState(() {}),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'This shot is from an earlier vial with no strength saved. Add it to see this dose in mg. '
+                  'Saving fills in mg for every shot from that vial.',
+                  style: muted,
+                ),
+                if (widget.currentVialStrength case final current? when _typedStrength == null)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(
+                      onPressed: () => setState(() => _vialStrength.text = formatNumber(current, 3)),
+                      child: Text('Same as your current vial (${formatNumber(current, 3)} mg/mL)'),
+                    ),
+                  ),
+              ] else if (_strength == null && _med.form == MedicationForm.compoundedVial) ...[
                 const SizedBox(height: 8),
                 Text(
                   'Add your vial\'s strength in My medications and Aloft can show this dose in mg too.',
