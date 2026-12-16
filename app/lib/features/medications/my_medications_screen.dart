@@ -333,6 +333,13 @@ class _MedicationCard extends ConsumerWidget {
     final strengthPer = TextEditingController(text: '1');
     final lot = TextEditingController();
     DateTime? useBy;
+    // The dose for this vial: the saved one, or what the label's directions say. Aloft copies what
+    // the prescriber wrote and never works a dose out (SPEC section 5); the person can change it.
+    final savedDose = detail.usualDose;
+    final dose = TextEditingController(
+      text: savedDose == null || isPill ? '' : formatDoseAmount(savedDose.prescribedDose, savedDose.unit),
+    );
+    var doseUnit = savedDose?.unit ?? DoseUnit.units;
     final folder = ref.read(photoFolderProvider);
 
     /// Fills in what the label gave, leaving anything already typed as it is.
@@ -358,6 +365,14 @@ class _MedicationCard extends ConsumerWidget {
       if (found.useBy != null && useBy == null) {
         useBy = found.useBy;
         now.add('use-by date');
+      }
+      if (!isPill && found.doseAmount != null && found.doseUnit != null) {
+        final typed = parseAmount(dose.text);
+        if (typed == null || doseUnit != found.doseUnit || differs(typed, found.doseAmount!, decimals: 3)) {
+          dose.text = formatDoseAmount(found.doseAmount!, found.doseUnit!);
+          doseUnit = found.doseUnit!;
+          now.add('dose');
+        }
       }
       setState(() {
         labelPhotos.addAll(scanned.photos);
@@ -458,6 +473,25 @@ class _MedicationCard extends ConsumerWidget {
               ),
           ],
           if (changed != null) ...[const SizedBox(height: 12), InfoBox(changed, warning: true)],
+          if (!isPill) ...[
+            const FieldLabel('Your dose'),
+            NumberField(
+              key: const Key('newVialDose'),
+              controller: dose,
+              suffix: doseUnitLabel(doseUnit),
+              onChanged: (_) => setState(() {}),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(switch ((savedDose, parseAmount(dose.text))) {
+                (final saved?, final typed?)
+                    when saved.unit != doseUnit || differs(saved.prescribedDose, typed, decimals: 3) =>
+                  'Your saved dose is ${describeAmount(saved.prescribedDose, saved.unit)}. Saving updates it '
+                      'to ${describeAmount(typed, doseUnit)}; earlier shots keep their own dose.',
+                _ => 'Enter what your prescriber ordered for this vial.',
+              }, style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+            ),
+          ],
           const SizedBox(height: 16),
           FilledButton(
             key: const Key('saveNew'),
@@ -479,6 +513,13 @@ class _MedicationCard extends ConsumerWidget {
                       ),
                     );
                     await db.addLabelPhotos(folder, supply.id, labelPhotos);
+                    final typed = isPill ? null : parseAmount(dose.text);
+                    if (typed != null &&
+                        (savedDose == null ||
+                            savedDose.unit != doseUnit ||
+                            differs(savedDose.prescribedDose, typed, decimals: 3))) {
+                      await db.changeUsualDose(detail.medication, typed, doseUnit);
+                    }
                     if (context.mounted) Navigator.pop(context);
                   },
             child: Text(old == null ? 'Start' : 'Start, and finish the old one'),

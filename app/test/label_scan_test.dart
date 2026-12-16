@@ -7,6 +7,7 @@ import 'package:aloft/data/label_photo_store.dart';
 import 'package:aloft/data/medication_store.dart';
 import 'package:aloft/dose/dose_math.dart';
 import 'package:aloft/features/medications/medication_setup_screen.dart';
+import 'package:aloft/features/medications/my_medications_screen.dart';
 import 'package:aloft/photos/photo_picker.dart';
 import 'package:aloft/scan/label_parser.dart';
 import 'package:aloft/scan/label_reader.dart';
@@ -163,6 +164,81 @@ void main() {
     expect(find.text('= 10 mg per mL'), findsNothing);
     expect(find.byKey(const Key('scan-more')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(db.close);
+  });
+
+  testWidgets('a new vial whose label gives another dose offers to update it', (tester) async {
+    final dir = Directory.systemTemp.createTempSync('aloft_scan');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final shot = File('${dir.path}/shot.jpg')..writeAsBytesSync([1, 2, 3]);
+    late AloftDatabase db;
+    await tester.runAsync(() async {
+      db = openEncryptedDatabase(File('${dir.path}/aloft.db'), generateDatabaseKey());
+      await db.loadSettings(countryCode: 'US');
+      await db.addMedication(
+        const NewMedication(
+          name: 'Tirzepatide',
+          activeIngredient: 'tirzepatide',
+          isGlp1: true,
+          form: MedicationForm.compoundedVial,
+          scheduleType: ScheduleType.weekly,
+          scheduleDays: [4],
+          timeOfDayMinutes: 20 * 60,
+          concentrationMgPerMl: 10,
+          volumeMl: 3,
+          doseAmount: 40,
+          doseUnit: DoseUnit.units,
+        ),
+      );
+    });
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          photoPickerProvider.overrideWithValue(FakePicker(camera: PickedPhoto(shot))),
+          photoFolderProvider.overrideWithValue(Directory('${dir.path}/photos')),
+          labelReaderProvider.overrideWithValue(FakeReader([_label])),
+        ],
+        child: const MaterialApp(home: MyMedicationsScreen()),
+      ),
+    );
+    for (var i = 0; i < 10 && find.byKey(const Key('startNew')).evaluate().isEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await tester.pump();
+    }
+    await tester.tap(find.byKey(const Key('startNew')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('scan-label')));
+    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      await tester.tap(find.byKey(const Key('scan-camera')));
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    });
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('scan-fill')));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Your saved dose is 40 units. Saving updates it to 50 units'), findsOneWidget);
+    final save = find.byKey(const Key('saveNew'));
+    await tester.ensureVisible(save);
+    await tester.pumpAndSettle();
+    await tester.tap(save);
+    for (var i = 0; i < 40 && find.byKey(const Key('saveNew')).evaluate().isNotEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byKey(const Key('saveNew')), findsNothing, reason: 'the sheet closed');
+    for (var i = 0; i < 10; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.textContaining('50 units'), findsWidgets);
+    expect(find.textContaining('40 units'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    for (var i = 0; i < 5; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
     await tester.runAsync(db.close);
   });
 
