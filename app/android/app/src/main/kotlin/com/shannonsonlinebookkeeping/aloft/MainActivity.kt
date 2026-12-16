@@ -61,19 +61,33 @@ class MainActivity : FlutterFragmentActivity() {
                 } catch (e: Exception) {
                     0
                 }
-                val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+                val recognizer = try {
+                    TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+                } catch (e: Throwable) {
+                    result.error("unreadable", "Text reader didn't start: ${e.javaClass.simpleName}: ${e.message}", null)
+                    return@setMethodCallHandler
+                }
                 val turns = listOf(0, 90, 270)
                 val texts = MutableList(turns.size) { "" }
+                val errors = mutableListOf<String>()
                 var left = turns.size
                 turns.forEachIndexed { i, turn ->
-                    recognizer.process(InputImage.fromBitmap(bitmap, (upright + turn) % 360))
-                        .addOnSuccessListener { texts[i] = it.text }
+                    val task = try {
+                        recognizer.process(InputImage.fromBitmap(bitmap, (upright + turn) % 360))
+                    } catch (e: Throwable) {
+                        errors.add("${e.javaClass.simpleName}: ${e.message}")
+                        null
+                    }
+                    if (task == null) {
+                        left -= 1
+                        if (left == 0) finish(recognizer, texts, errors, bitmap, result)
+                        return@forEachIndexed
+                    }
+                    task.addOnSuccessListener { texts[i] = it.text }
+                        .addOnFailureListener { e -> synchronized(errors) { errors.add("${e.javaClass.simpleName}: ${e.message}") } }
                         .addOnCompleteListener {
                             left -= 1
-                            if (left == 0) {
-                                recognizer.close()
-                                result.success(texts)
-                            }
+                            if (left == 0) finish(recognizer, texts, errors, bitmap, result)
                         }
                 }
             }
@@ -137,5 +151,22 @@ class MainActivity : FlutterFragmentActivity() {
                     runOnUiThread { result.success(if (saved) uri.toString() else null) }
                 }.start()
             }
+    }
+
+    /// Hands back what was read. When nothing was read and the reader failed, says why, so the
+    /// app can show it instead of "no text found".
+    private fun finish(
+        recognizer: com.google.mlkit.vision.text.TextRecognizer,
+        texts: List<String>,
+        errors: List<String>,
+        bitmap: android.graphics.Bitmap,
+        result: MethodChannel.Result,
+    ) {
+        recognizer.close()
+        if (texts.all { it.isBlank() } && errors.isNotEmpty()) {
+            result.error("unreadable", "${errors.distinct().joinToString("; ")} (photo ${bitmap.width}x${bitmap.height})", null)
+        } else {
+            result.success(texts)
+        }
     }
 }

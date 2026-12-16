@@ -8,7 +8,10 @@ import 'label_parser.dart';
 
 /// Thrown when the phone couldn't read text from a photo at all.
 class LabelUnreadable implements Exception {
-  const LabelUnreadable();
+  const LabelUnreadable([this.reason]);
+
+  /// What the phone said went wrong, when it said anything; shown so it can be reported.
+  final String? reason;
 }
 
 /// Reads the text printed in a photo, on the phone itself: nothing is sent anywhere.
@@ -28,10 +31,10 @@ class DeviceLabelReader implements LabelReader {
     try {
       final texts = await _channel.invokeListMethod<String>('read', {'path': photo.path});
       return texts ?? const [];
-    } on PlatformException {
-      throw const LabelUnreadable();
+    } on PlatformException catch (e) {
+      throw LabelUnreadable(e.message);
     } on MissingPluginException {
-      throw const LabelUnreadable();
+      throw const LabelUnreadable('This build has no text reader.');
     }
   }
 }
@@ -44,19 +47,21 @@ Future<LabelScan> scanLabels(LabelReader reader, List<File> photos, {DateTime? n
 
 /// What was read from label photos: the details found, and the text each photo gave (the way
 /// up that was used), so the person can see what the phone actually read.
-typedef LabelReading = ({LabelScan scan, List<String> texts});
+typedef LabelReading = ({LabelScan scan, List<String> texts, List<String> problems});
 
 /// [scanLabels], also returning the text read from each photo.
 Future<LabelReading> readLabels(LabelReader reader, List<File> photos, {DateTime? now}) async {
   final scans = <LabelScan>[];
   final kept = <String>[];
+  final problems = <String>[];
   var readAny = false;
   for (final photo in photos) {
     List<String> texts;
     try {
       texts = await reader.read(photo);
       readAny = true;
-    } on LabelUnreadable {
+    } on LabelUnreadable catch (e) {
+      if (e.reason != null) problems.add(e.reason!);
       continue;
     }
     LabelScan? best;
@@ -74,8 +79,8 @@ Future<LabelReading> readLabels(LabelReader reader, List<File> photos, {DateTime
     if (best != null) scans.add(best);
     if (bestText != null && bestText.trim().isNotEmpty) kept.add(bestText.trim());
   }
-  if (!readAny && photos.isNotEmpty) throw const LabelUnreadable();
-  return (scan: mergeScans(scans), texts: kept);
+  if (!readAny && photos.isNotEmpty) throw LabelUnreadable(problems.isEmpty ? null : problems.join('\n'));
+  return (scan: mergeScans(scans), texts: kept, problems: problems);
 }
 
 LabelScan mergeScans(List<LabelScan> scans) {

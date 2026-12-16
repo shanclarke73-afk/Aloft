@@ -106,12 +106,15 @@ Future<ScannedLabel?> scanVialLabel(BuildContext context, WidgetRef ref) async {
   );
   LabelScan scan;
   var texts = const <String>[];
+  String? problem;
   try {
     final reading = await readLabels(ref.read(labelReaderProvider), photos);
     scan = reading.scan;
     texts = reading.texts;
-  } on LabelUnreadable {
+    if (reading.problems.isNotEmpty) problem = reading.problems.join('\n');
+  } on LabelUnreadable catch (e) {
     scan = const LabelScan();
+    problem = e.reason;
   } finally {
     navigator.pop();
   }
@@ -120,7 +123,7 @@ Future<ScannedLabel?> scanVialLabel(BuildContext context, WidgetRef ref) async {
   final used =
       await showDialog<bool>(
         context: context,
-        builder: (_) => ScanReviewDialog(scan: scan, texts: texts),
+        builder: (_) => ScanReviewDialog(scan: scan, texts: texts, problem: problem),
       ) ??
       false;
   return (photos: photos, scan: used ? scan : const LabelScan(), texts: texts, used: used);
@@ -129,9 +132,12 @@ Future<ScannedLabel?> scanVialLabel(BuildContext context, WidgetRef ref) async {
 /// "Here's what Aloft read": each detail found, and the text the phone read, with Fill in and
 /// Don't use. With nothing found it says so and only offers OK.
 class ScanReviewDialog extends StatefulWidget {
-  const ScanReviewDialog({super.key, required this.scan, required this.texts});
+  const ScanReviewDialog({super.key, required this.scan, required this.texts, this.problem});
   final LabelScan scan;
   final List<String> texts;
+
+  /// What the phone said went wrong reading a photo, if anything.
+  final String? problem;
 
   @override
   State<ScanReviewDialog> createState() => _ScanReviewDialogState();
@@ -159,8 +165,18 @@ class _ScanReviewDialogState extends State<ScanReviewDialog> {
                           'filling the frame, or type the details in.'
                     : "Aloft read some text but couldn't find the vial details in it. Try a closer photo, or "
                           'type the details in.',
-              )
-            else ...[
+              ),
+            if (widget.problem case final problem? when rows.isEmpty) ...[
+              const SizedBox(height: 12),
+              Text('What the phone reported:', style: TextStyle(fontSize: 13, color: muted)),
+              SelectableText(problem, key: const Key('scan-problem'), style: const TextStyle(fontSize: 13)),
+              TextButton.icon(
+                style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                icon: const Icon(Icons.copy, size: 18),
+                label: const Text('Copy'),
+                onPressed: () => Clipboard.setData(ClipboardData(text: problem)),
+              ),
+            ] else ...[
               for (final (label, value) in rows)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
