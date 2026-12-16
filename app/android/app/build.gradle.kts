@@ -17,6 +17,11 @@ if (hasUploadKey) {
     keyPropertiesFile.inputStream().use { keyProperties.load(it) }
 }
 
+// "Aloft Beta": a separate Android app for trying test builds next to the store app, with its
+// own data. Built by `fastlane android beta_app`, which passes -P aloftBeta=true. Purchases
+// don't work in it (RevenueCat and Play billing are set up for the store app only).
+val isBeta = (project.findProperty("aloftBeta") as String?) == "true"
+
 android {
     namespace = "com.shannonsonlinebookkeeping.aloft"
     compileSdk = 37 // flutter_local_notifications and androidx.core need 37
@@ -30,7 +35,9 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.shannonsonlinebookkeeping.aloft"
+        applicationId = "com.shannonsonlinebookkeeping.aloft" + if (isBeta) ".beta" else ""
+        manifestPlaceholders["appLabel"] = if (isBeta) "Aloft Beta" else "Aloft"
+        manifestPlaceholders["appIcon"] = if (isBeta) "@mipmap/ic_launcher_beta" else "@mipmap/ic_launcher"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = 26
@@ -75,4 +82,7 @@ dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     // AppCompat themes are used by the launch styles and the biometric prompt (local_auth).
     implementation("androidx.appcompat:appcompat:1.7.0")
+    // Reads vial labels on the phone. The model is bundled (about 4 MB), so scanning works
+    // offline and nothing is downloaded from Google Play services.
+    implementation("com.google.mlkit:text-recognition:16.0.1")
 }

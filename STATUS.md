@@ -26,6 +26,12 @@ with progress photos. Tagline: *From titration to thriving.* Full plan: [SPEC.md
       late-dose card (taking it now / took it, didn't log it / skipped); History with edit, delete and 10-second
       undo; local reminders for shot days, reorder at 2 doses left and use-by date, each with its own switch;
       My medications: change dose, edit schedule, start a new vial, finish a vial, adjust what's left, pause.
+- [ ] **Vial label scan** (PR open Dec 14, SPEC 6.3): "Scan your vial label" on New vial and "Scan the new label" on
+      Start new vial. Reads the photo on the phone (Apple Vision on iPhone, ML Kit with the model bundled on
+      Android, no network), fills in medication, strength as printed, vial size, add-ons, dose from the
+      directions, pharmacy, lot and use-by, only into empty fields, with a "check each one" note. The photos are
+      kept with the vial (My medications → Label photos; past vials are tappable) and go into backups.
+      **Needs a check on a real iPhone and Android**: the native reading code can't be built in CI.
 - [x] **Step 4a, weight and side effects** (Nov 21): log weight in lb or kg with the change since last time and since
       the start; log several side effects at once, each 1–10, with "likely from"; both show in History (with
       All / Shots / Weight / Effects filters) and in quick-add; Today has a weight card.

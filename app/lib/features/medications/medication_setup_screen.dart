@@ -1,13 +1,19 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/database.dart';
+import '../../data/label_photo_store.dart';
+import '../../photos/photo_picker.dart';
+import '../../scan/label_parser.dart';
 import '../../data/medication_store.dart';
 import '../../dose/dose_math.dart';
 import '../../settings/settings.dart';
 import '../../widgets/form_widgets.dart';
 import '../../widgets/schedule_editor.dart';
 import 'catalog.dart';
+import 'label_scan.dart';
 import 'medication_limit.dart';
 import '../../theme/aloft_theme.dart';
 import '../../widgets/system_bar_spacer.dart';
@@ -104,6 +110,10 @@ class _MedicationSetupScreenState extends ConsumerState<MedicationSetupScreen> {
   bool _showProblems = false;
   bool _saving = false;
 
+  /// Label photos taken here, saved with the vial; and what reading them filled in.
+  final _labelPhotos = <File>[];
+  final _scanResult = ScanResult();
+
   bool get _isVial => widget.form == MedicationForm.compoundedVial;
   bool get _isPill => widget.form == MedicationForm.oral;
 
@@ -128,6 +138,8 @@ class _MedicationSetupScreenState extends ConsumerState<MedicationSetupScreen> {
       c.dispose();
     }
     _scheduleDraft.dispose();
+    // Temporary copies; the vial's own copies are made when it is saved.
+    discardScanPhotos(_labelPhotos);
     for (final row in _additives) {
       row.name.dispose();
       row.amount.dispose();
@@ -166,33 +178,132 @@ class _MedicationSetupScreenState extends ConsumerState<MedicationSetupScreen> {
     }
     setState(() => _saving = true);
     final drug = _drug == null || _drug == _other ? null : _drug;
-    await ref
-        .read(databaseProvider)
-        .addMedication(
-          NewMedication(
-            name: _name,
-            activeIngredient: drug?.ingredient ?? 'other',
-            isGlp1: drug?.isGlp1 ?? false,
-            form: widget.form,
-            scheduleType: _scheduleDraft.type,
-            scheduleDays: _scheduleDraft.scheduleDays,
-            scheduleInterval: _scheduleDraft.scheduleInterval,
-            timeOfDayMinutes: _scheduleDraft.timeOfDayMinutes,
-            concentrationMgPerMl: _isVial ? _strengthValue : null,
-            pillStrengthMg: _isPill ? _strengthValue : null,
-            additives: _isVial ? _additiveValues : const [],
-            volumeMl: _isVial ? parseAmount(_vialSize.text) : null,
-            pillCount: _isPill ? parseAmount(_pillCount.text) : null,
-            pharmacy: _textOrNull(_pharmacy),
-            lotNumber: _textOrNull(_lot),
-            dateOpened: _opened,
-            beyondUseDate: _useBy,
-            cost: parseAmount(_cost.text),
-            doseAmount: _doseValue,
-            doseUnit: _isPill ? DoseUnit.tablets : _doseUnit,
-          ),
-        );
+    final db = ref.read(databaseProvider);
+    final medication = await db.addMedication(
+      NewMedication(
+        name: _name,
+        activeIngredient: drug?.ingredient ?? 'other',
+        isGlp1: drug?.isGlp1 ?? false,
+        form: widget.form,
+        scheduleType: _scheduleDraft.type,
+        scheduleDays: _scheduleDraft.scheduleDays,
+        scheduleInterval: _scheduleDraft.scheduleInterval,
+        timeOfDayMinutes: _scheduleDraft.timeOfDayMinutes,
+        concentrationMgPerMl: _isVial ? _strengthValue : null,
+        pillStrengthMg: _isPill ? _strengthValue : null,
+        additives: _isVial ? _additiveValues : const [],
+        volumeMl: _isVial ? parseAmount(_vialSize.text) : null,
+        pillCount: _isPill ? parseAmount(_pillCount.text) : null,
+        pharmacy: _textOrNull(_pharmacy),
+        lotNumber: _textOrNull(_lot),
+        dateOpened: _opened,
+        beyondUseDate: _useBy,
+        cost: parseAmount(_cost.text),
+        doseAmount: _doseValue,
+        doseUnit: _isPill ? DoseUnit.tablets : _doseUnit,
+      ),
+    );
+    if (_labelPhotos.isNotEmpty) {
+      final supply = await db.activeSupplyOf(medication.id);
+      if (supply != null) await db.addLabelPhotos(ref.read(photoFolderProvider), supply.id, _labelPhotos);
+    }
     if (mounted) Navigator.pop(context);
+  }
+
+  Future<void> _scan() async {
+    final scanned = await scanVialLabel(context, ref);
+    if (scanned == null || !mounted) return;
+    setState(() {
+      _labelPhotos.addAll(scanned.photos);
+      _scanResult.add(scanned, _apply(scanned.scan));
+    });
+  }
+
+  /// Fills in what the label gave, leaving anything already typed as it is. Returns what was
+  /// filled, in plain words.
+  List<String> _apply(LabelScan scan) {
+    final filled = <String>[];
+    bool blank(TextEditingController c) => c.text.trim().isEmpty;
+    if (_drug == null && scan.drug != null) {
+      final match = drugsFor(widget.form).where((d) => d.ingredient == scan.drug).firstOrNull;
+      if (match != null) {
+        _drug = match;
+        filled.add('medication');
+      }
+    }
+    if (blank(_strength) && scan.strengthMg != null) {
+      _strength.text = formatNumber(scan.strengthMg!, 3);
+      _strengthPer.text = formatNumber(scan.strengthPerMl ?? 1, 3);
+      filled.add('strength');
+    }
+    if (blank(_vialSize) && scan.volumeMl != null) {
+      _vialSize.text = formatNumber(scan.volumeMl!, 2);
+      filled.add('vial size');
+    }
+    if (_additiveValues.isEmpty && scan.additives.isNotEmpty) {
+      for (final row in _additives) {
+        row.name.dispose();
+        row.amount.dispose();
+      }
+      _additives
+        ..clear()
+        ..addAll([
+          for (final a in scan.additives)
+            _AdditiveRow()
+              ..name.text = a.name
+              ..amount.text = formatNumber(a.amountPerMl, 4)
+              ..unit = a.unit,
+        ]);
+      filled.add('other ingredients');
+    }
+    if (blank(_dose) && scan.doseAmount != null && scan.doseUnit != null) {
+      _doseUnit = scan.doseUnit!;
+      _dose.text = formatDoseAmount(scan.doseAmount!, scan.doseUnit!);
+      filled.add('dose');
+    }
+    if (blank(_pharmacy) && scan.pharmacy != null) {
+      _pharmacy.text = scan.pharmacy!;
+      filled.add('pharmacy');
+    }
+    if (blank(_lot) && scan.lot != null) {
+      _lot.text = scan.lot!;
+      filled.add('lot');
+    }
+    if (_useBy == null && scan.useBy != null) {
+      _useBy = scan.useBy;
+      filled.add('use-by date');
+    }
+    return filled;
+  }
+
+  Widget _scanSection() {
+    if (_labelPhotos.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 14),
+        child: OutlinedButton.icon(
+          key: const Key('scan-label'),
+          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+          icon: const Icon(Icons.document_scanner_outlined),
+          label: const Text('Scan your vial label'),
+          onPressed: _scan,
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const FieldLabel('Label photos'),
+        LabelPhotoStrip(
+          photos: _labelPhotos,
+          onAdd: _scan,
+          onRemove: (photo) {
+            setState(() => _labelPhotos.remove(photo));
+            discardScanPhotos([photo]);
+          },
+        ),
+        ScanResultBox(_scanResult),
+      ],
+    );
   }
 
   static String? _textOrNull(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
@@ -225,10 +336,11 @@ class _MedicationSetupScreenState extends ConsumerState<MedicationSetupScreen> {
           children: [
             Text(
               _isVial
-                  ? 'Copy these from your vial label and prescription. You can change them later in My medications.'
+                  ? 'Scan your label, or copy these from your vial label and prescription. You can change them later in My medications.'
                   : 'Enter what your prescriber ordered, whatever the amount.',
               style: TextStyle(fontSize: 14, height: 1.4, color: scheme.onSurfaceVariant),
             ),
+            if (_isVial) _scanSection(),
             const FieldLabel('Medication'),
             DropdownMenu<KnownDrug>(
               key: const Key('medication'),

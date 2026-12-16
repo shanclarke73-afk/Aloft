@@ -330,6 +330,7 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
     ('side_effects', 'side effect', 'side effects'),
     ('day_notes', 'note', 'notes'),
     ('progress_photos', 'photo', 'photos'),
+    ('label_photos', 'vial label photo', 'vial label photos'),
   ];
 
   static List<String> _lines(int Function(String table) count) => [
@@ -448,7 +449,7 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
                     key: const Key('backup-contents'),
                     style: const TextStyle(fontSize: 15, height: 1.5),
                   ),
-                  if (summary.count('progress_photos') == 0)
+                  if (summary.count('progress_photos') == 0 && summary.count('label_photos') == 0)
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
                       child: Text(
